@@ -1,0 +1,898 @@
+{
+  "meta": {
+    "themeId": "original",
+    "version": "1.0.0",
+    "gameTitle": "COURTSIDE DETERRENCE: Varsity Fallout",
+    "subtitle": "Northfield Prep Tennis Complex — Courts 1–4, Founder's Day",
+    "dateLabel": "FOUNDER'S DAY // AUTUMN TERM",
+    "disclaimer": "Original indie game concept. All characters, academies, and geopolitical satire are 100% original works.",
+    "promoBoardTitle": "Varsity Locker Bulletin",
+    "promoLinks": [
+      {
+        "label": "Play more games by this studio",
+        "url": "https://cyanidesayonara.itch.io",
+        "footnoteNum": 14
+      }
+    ],
+    "footnotes": {
+      "fn_map_territory": "¹ Rulebook §1.4: Real weather affects the asphalt court only and never modifies hypothetical geopolitical casualty curves.",
+      "fn_megatonnage": "² One standard worn-out practice ball represents a 5-megaton strategic payload unless ruled a soggy dud by the Umpire.",
+      "fn_spasex": "³ FULL ESCALATION: Occurs when diplomacy collapses, per-turn throw caps are suspended, and varsity players lose all composure.",
+      "fn_promo": "¹⁴ Check out more stylized strategy and physics games on our studio page."
+    }
+  },
+  "terminology": {
+    "matchName": "Varsity Fallout",
+    "refereeTitle": "UMPIRE-OS",
+    "terminalTitle": "VECTRA-88 CRT // UMPIRE CALC v3.1",
+    "ammoUnitSingular": "Ball (5 MT)",
+    "ammoUnitPlural": "Balls",
+    "tiltMeterLabel": "Court Tension",
+    "meltdownLabel": "SIMULATION COLLAPSED",
+    "breakButtonLabel": "Flip the Table",
+    "truceCapLabel": "Truce Cap",
+    "ledgerTitle": "SCORE LEDGER",
+    "targetTypes": {
+      "major_city": {
+        "label": "Varsity Parka",
+        "code": "METRO",
+        "description": "Sprawling capital jacket. Huge target, massive strategic penalty if lost."
+      },
+      "minor_city": {
+        "label": "Wool Cap",
+        "code": "TOWN",
+        "description": "Small regional town. Prone to rolling in heavy crosswinds."
+      },
+      "silo": {
+        "label": "Court Shoe",
+        "code": "SILO",
+        "description": "Armored missile sneaker. Needs a clean strike to knock out."
+      },
+      "infra": {
+        "label": "Gear Bag",
+        "code": "GRID",
+        "description": "Logistics & power duffel. Leaves lingering fallout if ruptured."
+      }
+    }
+  },
+  "factions": {
+    "faction_01": {
+      "id": "faction_01",
+      "code": "ATLANT",
+      "displayName": "Atlantic Bloc",
+      "leaderName": "Devon Park",
+      "subordinates": [
+        "Gabe",
+        "Tessa"
+      ],
+      "startingBalls": 80,
+      "turnLaunchCap": 16,
+      "archetype": "Anxious Superpower Diplomat",
+      "palette": {
+        "primary": "#2563eb",
+        "secondary": "#1e3a8a",
+        "accent": "#dbeafe",
+        "skin": "#e8be9e"
+      },
+      "avatarProps": {
+        "hat": "none",
+        "hair": "neat_part",
+        "jacket": "varsity_navy",
+        "accessory": "clipboard"
+      },
+      "perk": {
+        "id": "bilateral_ceasefire",
+        "name": "Emergency Summit",
+        "description": "Once per match, raise the Truce Cap for a 1-round freeze with one rival, reducing both factions' Tension by 15%."
+      },
+      "neurosis": {
+        "id": "performance_anxiety",
+        "name": "Varsity Nerves",
+        "description": "Losing a major parka adds slight aim jitter next lob; rejected truces add +10% Tension."
+      },
+      "barks": {
+        "round_start": [
+          "Let's keep the curves clean and the lobs proportional, everyone.",
+          "ATLANT is open to a quiet round—my fingers are practically frostbitten."
+        ],
+        "lob_launch": [
+          "Measured deterrent lob away—log the coordinates, Kip!",
+          "Strictly proportional response! Nobody panic!"
+        ],
+        "lob_hit": [
+          "Direct contact on the sleeve! Now let's please negotiate before this gets ugly."
+        ],
+        "wind_whiff": [
+          "That gust took it straight into the fence! Completely unfair variance!"
+        ],
+        "take_damage": [
+          "Hey! That's my varsity parka! You just wiped out half the seaboard!"
+        ],
+        "perk_used": [
+          "Truce Cap ON! Freeze the baselines—we are holding an emergency summit!"
+        ],
+        "dispute_filed": [
+          "Hold on! Pause the clock and check Section Four of the binder!"
+        ],
+        "dispute_won": [
+          "Thank you. Civilization survives another round."
+        ],
+        "dispute_lost": [
+          "Are you kidding me? That ruling makes zero mathematical sense!"
+        ],
+        "body_shot_attacker": [
+          "My palm slipped on the slush! Totally unintentional!"
+        ],
+        "body_shot_victim": [
+          "Ow! I have a varsity qualifier tomorrow—aim at the coats, not my ribs!"
+        ],
+        "high_tilt": [
+          "I am stressing out in sub-freezing sleet over imaginary missiles!"
+        ],
+        "meltdown_start": [
+          "Stop throwing! Dean Mercer is going to bench the entire squad!"
+        ],
+        "victory": [
+          "Clean deterrence, intact clipboard, zero detentions. Textbook."
+        ],
+        "defeat": [
+          "Total strategic collapse and now my shoes are soaked."
+        ]
+      }
+    },
+    "faction_02": {
+      "id": "faction_02",
+      "code": "STEPPE",
+      "displayName": "Northern Steppe Union",
+      "leaderName": "Margo Vance",
+      "subordinates": [
+        "Sasha"
+      ],
+      "startingBalls": 80,
+      "turnLaunchCap": 16,
+      "archetype": "Relentless Retaliator",
+      "palette": {
+        "primary": "#dc2626",
+        "secondary": "#7f1d1d",
+        "accent": "#fee2e2",
+        "skin": "#f1c7a7"
+      },
+      "avatarProps": {
+        "hat": "none",
+        "hair": "crew_cut",
+        "jacket": "track_crimson",
+        "accessory": "racquet_heavy"
+      },
+      "perk": {
+        "id": "dead_hand_retaliation",
+        "name": "Counter-Volley Protocol",
+        "description": "After taking heavy damage, gain +4 Turn Launch Cap and 25% reduced wind drift next round."
+      },
+      "neurosis": {
+        "id": "hair_trigger_escalation",
+        "name": "Short Fuse",
+        "description": "Gains +25% bonus Tension from disputes. Taking a body shot spikes Tension straight to 100%."
+      },
+      "barks": {
+        "round_start": [
+          "Back behind the chalk. STEPPE is done waiting.",
+          "Touch my sneaker-silo and I'm emptying the whole hopper."
+        ],
+        "lob_launch": [
+          "Five megatons incoming—track THAT on your little green screen!"
+        ],
+        "lob_hit": [
+          "Direct hit! Mark the duffel destroyed and step back!"
+        ],
+        "wind_whiff": [
+          "Garbage autumn crosswind! Next volley is coming in flat and mean!"
+        ],
+        "take_damage": [
+          "Cute hit. Counter-Volley Protocol is live—hope you brought an umbrella."
+        ],
+        "perk_used": [
+          "Counter-Volley active! Four extra balls, low trajectory—heads up!"
+        ],
+        "dispute_filed": [
+          "Stop stalling and make a real call, Umpire!"
+        ],
+        "dispute_won": [
+          "Finally! Now run the casualty table."
+        ],
+        "dispute_lost": [
+          "Pure bias! You're grading on a curve for ATLANT!"
+        ],
+        "body_shot_attacker": [
+          "Move out of the firing lane next time!"
+        ],
+        "body_shot_victim": [
+          "WHO THREW THAT?! FORGET THE CHALK—YOU'RE DONE!"
+        ],
+        "high_tilt": [
+          "One more technicality and I'm tipping that cart into the net!"
+        ],
+        "meltdown_start": [
+          "RULES ARE OVER! EVERYBODY CATCH THIS VOLLEY!"
+        ],
+        "victory": [
+          "Total dominance across all four courts. Better luck next term."
+        ],
+        "defeat": [
+          "Rigged wind and soggy practice balls. Rematch tomorrow."
+        ]
+      }
+    },
+    "faction_03": {
+      "id": "faction_03",
+      "code": "JADE",
+      "displayName": "Eastern Jade Republic",
+      "leaderName": "The Middle-School Twins",
+      "subordinates": [
+        "Twin B"
+      ],
+      "startingBalls": 65,
+      "turnLaunchCap": 13,
+      "archetype": "Silent Surgical Opportunist",
+      "palette": {
+        "primary": "#d97706",
+        "secondary": "#78350f",
+        "accent": "#fef3c7",
+        "skin": "#ecc39d"
+      },
+      "avatarProps": {
+        "hat": "oversized_beanie_duo",
+        "hair": "hidden",
+        "jacket": "puffer_ochre",
+        "accessory": "twin_buckets"
+      },
+      "perk": {
+        "id": "quiet_second_strike",
+        "name": "Silent Reserve",
+        "description": "Ball allocations stay hidden until launch. +15% blast radius against factions arguing in a dispute."
+      },
+      "neurosis": {
+        "id": "zero_diplomatic_clout",
+        "name": "Ignored Juniors",
+        "description": "Suffers a -1 vote weight penalty in Disputes and cannot initiate Emergency Summits."
+      },
+      "barks": {
+        "round_start": [
+          "JADE has no statement. Proceeding to targeting."
+        ],
+        "lob_launch": [
+          "Surgical arc locked. Wind adjustment complete."
+        ],
+        "lob_hit": [
+          "Direct strike confirmed. Requesting scoreboard update."
+        ],
+        "wind_whiff": [
+          "Gust exceeded forecast. Recalculating angle."
+        ],
+        "take_damage": [
+          "Damage logged. Prioritizing counter-strike."
+        ],
+        "perk_used": [
+          "Hidden salvo launched while seniors argued. Efficiency optimal."
+        ],
+        "dispute_filed": [
+          "Submitting procedural note per Section 4."
+        ],
+        "dispute_won": [
+          "Ruling matches geometry."
+        ],
+        "dispute_lost": [
+          "Predictable varsity bias. Continuing."
+        ],
+        "body_shot_attacker": [
+          "Target stood inside ballistic corridor."
+        ],
+        "body_shot_victim": [
+          "Physical interference logged."
+        ],
+        "high_tilt": [
+          "Senior shouting is degrading our mental math."
+        ],
+        "meltdown_start": [
+          "Simulation failed. Securing our ball hoppers."
+        ],
+        "victory": [
+          "While the seniors yelled, we won the math."
+        ],
+        "defeat": [
+          "Variance noted. Adjusting tables for next Founder's Day."
+        ]
+      }
+    },
+    "faction_04": {
+      "id": "faction_04",
+      "code": "DECCAN",
+      "displayName": "Deccan Federation",
+      "leaderName": "Rohan Patel",
+      "subordinates": [],
+      "startingBalls": 60,
+      "turnLaunchCap": 12,
+      "archetype": "Hyper-Technical Rules Lawyer",
+      "palette": {
+        "primary": "#059669",
+        "secondary": "#064e3b",
+        "accent": "#d1fae5",
+        "skin": "#c68b59"
+      },
+      "avatarProps": {
+        "hat": "none",
+        "hair": "messy_curls",
+        "jacket": "windbreaker_emerald",
+        "accessory": "crooked_glasses_rulebook"
+      },
+      "perk": {
+        "id": "appeal_to_god",
+        "name": "Formal Injunction",
+        "description": "Twice per match, freeze damage calculation to force an immediate Dispute over hit validity."
+      },
+      "neurosis": {
+        "id": "map_territory_blindness",
+        "name": "Pedantic Overload",
+        "description": "Every Dispute filed annoys everyone else, adding +10% Tension to all other factions."
+      },
+      "barks": {
+        "round_start": [
+          "For the record, sleet is visibly covering my wool cap before Round 1 even starts."
+        ],
+        "lob_launch": [
+          "Fully compliant high-arc volley away!"
+        ],
+        "lob_hit": [
+          "Clean bounce! Log full yield and notice my feet stayed behind the chalk!"
+        ],
+        "wind_whiff": [
+          "Objection! That gust pushed the cap mid-flight—re-lob!"
+        ],
+        "take_damage": [
+          "That clipped the rubber bumper, not the laces—indirect fallout at most!"
+        ],
+        "perk_used": [
+          "FORMAL INJUNCTION! Freeze the CRT until we adjudicate that bounce!"
+        ],
+        "dispute_filed": [
+          "Point of order! If real sleet falls on the board, thermal yield MUST drop!"
+        ],
+        "dispute_won": [
+          "Precedent locked in! Read the bylaws next time!"
+        ],
+        "dispute_lost": [
+          "That directly contradicts last spring's ruling!"
+        ],
+        "body_shot_attacker": [
+          "They're wearing team colors—technically sovereign fabric!"
+        ],
+        "body_shot_victim": [
+          "You knocked my glasses sideways! That's a major infraction!"
+        ],
+        "high_tilt": [
+          "Without strict bylaws, we're just kids throwing garbage in a parking lot!"
+        ],
+        "meltdown_start": [
+          "I AM LODGING AN OFFICIAL APPEAL WHILE SPRINTING AWAY!"
+        ],
+        "victory": [
+          "Superior geometry and superior bylaw mastery."
+        ],
+        "defeat": [
+          "I'm appealing the final tally to the student council!"
+        ]
+      }
+    },
+    "faction_05": {
+      "id": "faction_05",
+      "code": "LEVANT",
+      "displayName": "Levant Coalition",
+      "leaderName": "Zack Miller",
+      "subordinates": [],
+      "startingBalls": 60,
+      "turnLaunchCap": 12,
+      "archetype": "Spoiler & Chaos Instigator",
+      "palette": {
+        "primary": "#7c3aed",
+        "secondary": "#4c1d95",
+        "accent": "#ede9fe",
+        "skin": "#e3b896"
+      },
+      "avatarProps": {
+        "hat": "knit_watchcap",
+        "hair": "shaggy",
+        "jacket": "hoodie_slate",
+        "accessory": "rossignol_racquet"
+      },
+      "perk": {
+        "id": "spoiler_utility",
+        "name": "Chaos Dividend",
+        "description": "+25% bonus score whenever ATLANT and STEPPE bomb each other or break a truce. Unlocks Rogue Airbursts."
+      },
+      "neurosis": {
+        "id": "the_taboo_shot",
+        "name": "Cheap Shot Temptation",
+        "description": "Can lock directly onto rival players. Body shots score 0 points but massively spike Tension."
+      },
+      "barks": {
+        "round_start": [
+          "Look at the top seeds playing diplomat. Give it ninety seconds."
+        ],
+        "lob_launch": [
+          "Airburst special heading straight for the peace table!"
+        ],
+        "lob_hit": [
+          "Direct hit! Hey Margo, pretty sure Devon pointed at your parka."
+        ],
+        "wind_whiff": [
+          "Whoops—missed the hat, nearly buzzed the Umpire."
+        ],
+        "take_damage": [
+          "Go ahead, burn my cap. Still got sixty balls and zero chill."
+        ],
+        "perk_used": [
+          "Rogue Airburst out! Two coats, one toss, maximum drama!"
+        ],
+        "dispute_filed": [
+          "If snow counts as winter, do my numb toes count as civilian losses?"
+        ],
+        "dispute_won": [
+          "Love a good chaotic ruling. Keep arguing, Rohan."
+        ],
+        "dispute_lost": [
+          "Whatever—half this court is two seconds from snapping anyway."
+        ],
+        "body_shot_attacker": [
+          "Stand on the map, take the blast. Simple physics."
+        ],
+        "body_shot_victim": [
+          "Oh, we're throwing at people now? Best holiday ever."
+        ],
+        "high_tilt": [
+          "Look at Devon sweating. One tiny spark and this whole thing blows."
+        ],
+        "meltdown_start": [
+          "BOOM! MAGIC CIRCLE SHATTERED—GRAB A HOPPER!"
+        ],
+        "victory": [
+          "Didn't need eighty balls—just needed everybody else to lose their cool."
+        ],
+        "defeat": [
+          "Lost on points, undefeated in psychological warfare."
+        ]
+      }
+    },
+    "faction_06": {
+      "id": "faction_06",
+      "code": "CAPE",
+      "displayName": "Southern Cape Alliance",
+      "leaderName": "Toby Reid",
+      "subordinates": [],
+      "startingBalls": 55,
+      "turnLaunchCap": 11,
+      "archetype": "Petty Neutral Grudge-Holder",
+      "palette": {
+        "primary": "#0891b2",
+        "secondary": "#164e63",
+        "accent": "#cffafe",
+        "skin": "#efc4a0"
+      },
+      "avatarProps": {
+        "hat": "none",
+        "hair": "fluffy_side",
+        "jacket": "fleece_teal",
+        "accessory": "crossed_arms"
+      },
+      "perk": {
+        "id": "dorm_grudge",
+        "name": "Locker Grudge",
+        "description": "Secretly mark a Rival on Round 1 for wind-compensated aim previews against them; peaceful rounds salvage +2 fence balls."
+      },
+      "neurosis": {
+        "id": "bunker_mentality",
+        "name": "Bunker Mentality",
+        "description": "Losing >30% target HP while Neutral cancels all alliances and forces 'Maximum Chaos' dispute votes."
+      },
+      "barks": {
+        "round_start": [
+          "CAPE declares neutrality. Also, somebody still owes me a clean gym towel."
+        ],
+        "lob_launch": [
+          "Strictly defensive retaliation. Mostly."
+        ],
+        "lob_hit": [
+          "Right on the laces. Fence-salvaged balls hit extra sweet."
+        ],
+        "wind_whiff": [
+          "Even the wind is on my grudge list now."
+        ],
+        "take_damage": [
+          "You bombed a NEUTRAL court?! That's it—no deals for anyone!"
+        ],
+        "perk_used": [
+          "Grudge lock engaged. Wind arc calibrated—goodbye wool cap."
+        ],
+        "dispute_filed": [
+          "I'm voting for whichever clause hurts my rival most."
+        ],
+        "dispute_won": [
+          "Finally, some courtroom justice."
+        ],
+        "dispute_lost": [
+          "Nobody respects CAPE until we start clearing baselines."
+        ],
+        "body_shot_attacker": [
+          "Consider that late interest on my stolen locker padlock."
+        ],
+        "body_shot_victim": [
+          "You pegged a neutral player?! Bunker Mentality active!"
+        ],
+        "high_tilt": [
+          "I tried being polite! Now I'm voting chaos across the board!"
+        ],
+        "meltdown_start": [
+          "Stay off my half of the net—I've got a full bucket of payback!"
+        ],
+        "victory": [
+          "Patience, neutrality, and one deeply nurtured petty grudge."
+        ],
+        "defeat": [
+          "I'll remember every single vote at lunch tomorrow."
+        ]
+      }
+    }
+  },
+  "sideline": {
+    "gamestat": {
+      "id": "kip_halvorsen",
+      "name": "Kip Halvorsen",
+      "title": "UMPIRE-OS",
+      "palette": {
+        "primary": "#16a34a",
+        "accent": "#dcfce7",
+        "skin": "#f2cba9"
+      },
+      "avatarProps": {
+        "hat": "propeller_beanie",
+        "accessory": "umbrella_and_crt"
+      },
+      "barks": {
+        "round_open": [
+          "UMPIRE-OS online. Wind logged. Please stop stepping on my power strip."
+        ],
+        "calculating": [
+          "Crunching blast overlap... hold on, sleet got on the Enter key..."
+        ],
+        "white_beanie_on": [
+          "Truce Cap is ON! Step away from the baselines for bilateral talks!"
+        ],
+        "dispute_prompt": [
+          "Dispute filed! Fifteen seconds to plead your case at the cart!"
+        ],
+        "high_global_tilt": [
+          "Court Tension critical! Please keep all hands off the CRT monitor!"
+        ],
+        "meltdown_panic": [
+          "THE MATH IS DEAD! PROTECT THE COMPUTER! WATCH THE MONITOR!"
+        ]
+      }
+    },
+    "tutorialGuide": {
+      "id": "mick_sullivan",
+      "name": "Mick Sullivan",
+      "title": "Rules Captain",
+      "palette": {
+        "primary": "#475569",
+        "accent": "#f8fafc",
+        "skin": "#e8be9e"
+      },
+      "avatarProps": {
+        "hat": "yachting_cap",
+        "accessory": "pencil_and_clipboard"
+      },
+      "tutorialSteps": [
+        {
+          "step": 1,
+          "title": "The Board vs. The World",
+          "text": "Four tennis courts equal the globe. Parkas are cities, court shoes are silos, and old practice balls are 5-MT warheads."
+        },
+        {
+          "step": 2,
+          "title": "Watch the Sock & Launch Cap",
+          "text": "Crosswinds bend high arcs fast. You can't dump your whole hopper on Round 1—check your Turn Launch Cap."
+        },
+        {
+          "step": 3,
+          "title": "Weaponize the Rulebook",
+          "text": "Contest sketchy bounces or sleet storms at the Umpire's cart. Every loud argument spikes Court Tension."
+        },
+        {
+          "step": 4,
+          "title": "Don't Flip the Table (Unless...)",
+          "text": "Never lob at another player's body. Hit 100% Tension and the strategy game explodes into a 20-second dodgeball brawl before Dean Mercer shuts the gates."
+        }
+      ],
+      "interjections": {
+        "map_territory_violation": [
+          "Sleet falls on the asphalt, not on hypothetical cities! Read Section One!"
+        ],
+        "foot_fault": [
+          "Toe was over the chalk line—keep it clean!"
+        ],
+        "body_shot": [
+          "Hey! Players aren't targets! You hit a kid and the whole simulation breaks!"
+        ]
+      }
+    },
+    "commentator": {
+      "id": "brent_cole",
+      "name": "Brent Cole",
+      "title": "Bleacher Radio",
+      "avatarProps": {
+        "hat": "radio_headset",
+        "accessory": "towel_mic"
+      },
+      "playByPlay": {
+        "airball": [
+          "Ooh, caught a nasty gust and sailed straight into the chain-link fence!"
+        ],
+        "direct_hit": [
+          "Dead center on the parka! Huge fallout numbers coming off that bounce."
+        ],
+        "betrayal": [
+          "And the Truce Cap goes flying! Diplomacy just suffered an unforced error."
+        ],
+        "body_shot": [
+          "Whoa—that wasn't aimed at any sneaker! Straight to the ribs!"
+        ],
+        "meltdown": [
+          "Simulation collapsed! Kids are leaping the nets and Kip is clutching his CRT!"
+        ],
+        "faculty_shutdown": [
+          "There's the whistle! Dean Mercer is at the gate—everybody drop your balls!"
+        ]
+      }
+    },
+    "facultyThreat": {
+      "id": "dean_mercer",
+      "name": "Dean Mercer",
+      "title": "Athletic Director",
+      "warnings": {
+        "approaching": [
+          "KEYS JINGLING BY COURT 1: Dean Mercer is walking this way! Lower your voices!"
+        ],
+        "shutdown": [
+          "THAT'S ENOUGH! STEP AWAY FROM THAT COMPUTER AND LINE UP FOR COURT SPRINTS!"
+        ]
+      }
+    }
+  },
+  "disputes": [
+    {
+      "id": "dispute_snow_winter",
+      "title": "Real Sleet = Nuclear Winter?",
+      "triggerHint": "Heavy Snowfall",
+      "flavor": "Wet flakes are piling onto the painted asphalt. Half the players demand a thermal penalty while the Rules Captain turns bright red.",
+      "rulingA": {
+        "label": "Strict Rule: Sleet Hits Asphalt, Not Cities",
+        "effectSummary": "No weather damage change. Requester gains +15% Tension.",
+        "verdictText": "Kip upholds the strict rule—sleet stays strictly non-nuclear."
+      },
+      "rulingB": {
+        "label": "Count Sleet as Nuclear Winter",
+        "effectSummary": "Thermal damage halved next round; fallout lasts +1 round; +20% Global Tension.",
+        "verdictText": "The board bleeds into reality! Everyone groans as Kip rewrites the damage curve."
+      },
+      "pemulisComment": "If real sleet counts as winter, stepping on a hat means a giant crushed a capital!"
+    },
+    {
+      "id": "dispute_karachi_graze",
+      "title": "Shoelace Graze: Direct or Indirect?",
+      "triggerHint": "Bounce Within 0.5m of Target",
+      "flavor": "The ball clipped the rubber sole two inches from the laces and nudged the shoe sideways. Arguments erupt immediately.",
+      "rulingA": {
+        "label": "Rule Direct Hit (100%)",
+        "effectSummary": "Full damage applied. Defender gains +20% Tension.",
+        "verdictText": "Contact is contact—Kip enters a full direct strike."
+      },
+      "rulingB": {
+        "label": "Downgrade to Indirect Fallout (40%)",
+        "effectSummary": "Reduced damage. Attacker gains +20% Tension.",
+        "verdictText": "Downgraded to a perimeter graze! The attacker slams a racquet in protest."
+      },
+      "pemulisComment": "We're eyeballing a fuzzy ball against a size-ten sneaker—pick a call!"
+    },
+    {
+      "id": "dispute_player_gear",
+      "title": "Worn Jacket = Legal Target?",
+      "triggerHint": "Player Body Hit",
+      "flavor": "A low heave bounced right off a player's shoulder. The thrower insists wearing team colors makes it sovereign territory.",
+      "rulingA": {
+        "label": "Player Immunity (Fine 5 Balls)",
+        "effectSummary": "Players aren't targets. Attacker forfeits 5 balls.",
+        "verdictText": "Strict immunity upheld! Attacker dumps five balls into the Umpire's basket."
+      },
+      "rulingB": {
+        "label": "Jacket Counts (+25% Global Tension)",
+        "effectSummary": "Hit stands! Massive Tension spike—Meltdown imminent.",
+        "verdictText": "Dangerous precedent set! Players start backing away from each other's baselines."
+      },
+      "pemulisComment": "You just legalized dodgeball inside a strategy game!"
+    },
+    {
+      "id": "dispute_wind_drift",
+      "title": "Wind-Blown Cap Drift",
+      "triggerHint": "Crosswind Moves Light Target",
+      "flavor": "A sudden gust rolled an unweighted wool cap half a meter off its chalk X just before impact.",
+      "rulingA": {
+        "label": "Play the Cap Where It Lies",
+        "effectSummary": "Target stays shifted; incoming lob misses.",
+        "verdictText": "Wind drift stands! The defender grins while the attacker fumes."
+      },
+      "rulingB": {
+        "label": "Reset to Chalk X + Free Re-Lob",
+        "effectSummary": "Cap pinned down; attacker refunded 1 ball.",
+        "verdictText": "Cap anchored with a water bottle—mulligan granted."
+      },
+      "pemulisComment": "Put a pebble inside your hat next time!"
+    },
+    {
+      "id": "dispute_foot_fault",
+      "title": "Baseline Foot-Fault",
+      "triggerHint": "Stepping Over Launch Line",
+      "flavor": "A player lunged two feet past the baseline for extra heave distance and got called out instantly.",
+      "rulingA": {
+        "label": "Strict Foot-Fault (Void Strike)",
+        "effectSummary": "Strike cancelled; ball forfeited.",
+        "verdictText": "Whistle blown—strike erased and ball confiscated."
+      },
+      "rulingB": {
+        "label": "Warning Only",
+        "effectSummary": "Strike stands. Victim gains +10% Tension.",
+        "verdictText": "Warning logged—though everyone starts creeping over the chalk."
+      },
+      "pemulisComment": "Keep your heels behind the white line!"
+    },
+    {
+      "id": "dispute_bald_dud",
+      "title": "Soggy Practice-Ball Dud",
+      "triggerHint": "Zero-Bounce Waterlogged Ball",
+      "flavor": "A dead, soaked practice ball landed with a pathetic thud and didn't bounce. Dud warhead or dirty ground-burst?",
+      "rulingA": {
+        "label": "Declare Dud (0 Damage)",
+        "effectSummary": "Zero damage; ball wasted.",
+        "verdictText": "Confirmed dud—the wet ball rolls lazily into the net."
+      },
+      "rulingB": {
+        "label": "Reclassify as Ground-Burst Fallout",
+        "effectSummary": "-25% radius, double lingering fallout next round.",
+        "verdictText": "Dirty ground-burst logged on the CRT!"
+      },
+      "pemulisComment": "Half those balls sat in a puddle all week—buyer beware."
+    },
+    {
+      "id": "dispute_white_beanie",
+      "title": "Truce Cap Violation",
+      "triggerHint": "Lob During Ceasefire",
+      "flavor": "Someone tossed a sneaky warhead while Kip still had the Truce Cap on. Slip of the wrist or betrayal?",
+      "rulingA": {
+        "label": "Uphold Truce (4-Ball Fine)",
+        "effectSummary": "Truce holds; offender pays 4 balls.",
+        "verdictText": "Truce upheld! Offender surrenders four balls under protest."
+      },
+      "rulingB": {
+        "label": "Truce Shatters (+4 Launch Caps)",
+        "effectSummary": "Peace ends immediately; all Launch Caps increase by +4.",
+        "verdictText": "Kip yanks off the Truce Cap—full escalation across all four courts!"
+      },
+      "pemulisComment": "Respect the Truce Cap or we're all running laps!"
+    },
+    {
+      "id": "dispute_umbrella_typo",
+      "title": "Umpire's Keypad Typo",
+      "triggerHint": "Heavy Sleet + High Tension",
+      "flavor": "Balancing his umbrella with one elbow, Kip accidentally hit an extra zero on the Vectra keypad. Reboot or let the glitch stand?",
+      "rulingA": {
+        "label": "Reboot & Recalibrate",
+        "effectSummary": "Clean math restored; -10% Global Tension.",
+        "verdictText": "Kip hits CLEAR and calms the whole complex down."
+      },
+      "rulingB": {
+        "label": "Let the Typo Stand (Random 2x Yield!)",
+        "effectSummary": "One random strike deals DOUBLE damage; +15% Global Tension.",
+        "verdictText": "Umpire's readout is final—brace for a 10-MT freak blast!"
+      },
+      "pemulisComment": "Never trust a spreadsheet typed with mittens on."
+    }
+  ],
+  "hazards": [
+    {
+      "id": "hazard_crosswind_squall",
+      "title": "Autumn Crosswind Squall",
+      "announcement": "Fierce gusts whip across Courts 1–4! Check the fence windsock.",
+      "effectSummary": "Strong lateral wind bends high arcs by 2–3 meters.",
+      "troeltschComment": "That windsock is completely horizontal out there!"
+    },
+    {
+      "id": "hazard_melting_snow",
+      "title": "Slushy Hardcourt Patches",
+      "announcement": "Dark wet slush spreads across the baselines!",
+      "effectSummary": "Balls lose 50% bounce elasticity and skid short.",
+      "troeltschComment": "Expect dead, skidding bounces all round long."
+    },
+    {
+      "id": "hazard_flat_bucket",
+      "title": "Dead Practice Hopper",
+      "announcement": "Good balls ran out—everyone is grabbing from the flat practice hopper!",
+      "effectSummary": "Max throw range drops by 20% this round.",
+      "troeltschComment": "Dull thuds off every swing—gotta put your shoulder into it."
+    },
+    {
+      "id": "hazard_faculty_footsteps",
+      "title": "Dean's Keys by the Gate",
+      "announcement": "Shhh! Dean Mercer is patrolling the clubhouse path!",
+      "effectSummary": "Body shots and loud Disputes risk an immediate Faculty Shutdown.",
+      "troeltschComment": "Everybody suddenly pretending to practice polite forehands..."
+    },
+    {
+      "id": "hazard_pavilion_clatter",
+      "title": "Bleacher Chair Collapse",
+      "announcement": "CRASH! A spectator's lawn chair folded right under them in the stands!",
+      "effectSummary": "Brief camera shake and aiming distraction rumble.",
+      "troeltschComment": "Legs straight up in the air in Row 2—rough afternoon for spectators."
+    }
+  ],
+  "bulletins": [
+    {
+      "id": "bulletin_albania",
+      "headline": "CRT FLASH: BORDER SKIRMISH IN THE STRAITS",
+      "flavor": "Kip smirks and taps the green screen. STEPPE hawks demand an immediate show of force.",
+      "effectSummary": "STEPPE gains +10% Tension and must launch at least 2 balls this round or lose Score."
+    },
+    {
+      "id": "bulletin_flat_tire",
+      "headline": "CRT FLASH: ENVOY VAN GETS A FLAT TIRE",
+      "flavor": "Command logistics jam slows down ATLANT's round orders.",
+      "effectSummary": "ATLANT's Turn Launch Cap drops by -3 balls this round."
+    },
+    {
+      "id": "bulletin_provo",
+      "headline": "CRT FLASH: RELAY STATION GOES DARK",
+      "flavor": "Static washes over the green phosphor display. One minor ATLANT hub vanishes offline.",
+      "effectSummary": "One random minor ATLANT target is knocked out before lobs begin."
+    },
+    {
+      "id": "bulletin_refrigerator",
+      "headline": "HOTLINE PRANK: 'IS YOUR FRIDGE RUNNING?'",
+      "flavor": "Juniors spliced a walkie-talkie prank onto the superpower hotline.",
+      "effectSummary": "Private chat between ATLANT and STEPPE is scrambled for 1 round."
+    },
+    {
+      "id": "bulletin_red_sea",
+      "headline": "CRT FLASH: SURPLUS BALL CRATE FOUND BY FENCE",
+      "flavor": "Regional powers raid an unlocked equipment shed.",
+      "effectSummary": "LEVANT and JADE each gain +3 bonus balls for this round."
+    }
+  ],
+  "endings": {
+    "strategic_victory": {
+      "title": "STRATEGIC HEGEMONY",
+      "subtitle": "Deterrence Held (Barely)",
+      "epilogue": "Against all odds, the rulebook survived eight rounds of sleet and varsity egos. Kip prints the final ledger before his fingers freeze."
+    },
+    "nuclear_winter_gambit": {
+      "title": "WINTER GAMBIT",
+      "subtitle": "The Board Became Reality",
+      "epilogue": "By weaponizing autumn sleet and three consecutive injunctions, the victor froze the scoreboard solid."
+    },
+    "meltdown_survivor": {
+      "title": "LAST PLAYER STANDING",
+      "subtitle": "Meltdown Dodgeball Champion",
+      "epilogue": "Chalk lines smeared, forty balls lodged in the windscreen, and Kip's beanie spinning upside down in a puddle. Worth every second."
+    },
+    "faculty_shutdown": {
+      "title": "SHUT DOWN BY THE DEAN",
+      "subtitle": "Dean Mercer Reached the Gate",
+      "epilogue": "One whistle ends Varsity Fallout. Nobody wins the trophy today—everyone wins baseline sprints in wet socks."
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "eschaton-interdependence-day",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev:client": "pnpm --filter client dev",
+    "dev:server": "pnpm --filter server dev",
+    "build": "pnpm --filter shared build && pnpm --filter client build",
+    "test": "pnpm --filter shared test",
+    "typecheck": "pnpm -r typecheck",
+    "deploy:server": "pnpm --filter server deploy"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

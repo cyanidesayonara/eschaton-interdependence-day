@@ -1,0 +1,934 @@
+{
+  "meta": {
+    "themeId": "canon",
+    "version": "1.0.0",
+    "gameTitle": "ESCHATON: Interdependence Day",
+    "subtitle": "Enfield Tennis Academy — Courts 11–14, Nov. 8",
+    "dateLabel": "8 NOVEMBER — Y.D.A.U.",
+    "disclaimer": "Unofficial non-commercial fan tribute inspired by David Foster Wallace's Infinite Jest. All dialogue and game mechanics are original fan creations.",
+    "promoBoardTitle": "E.T.A. Dorm Bulletin Board",
+    "promoLinks": [
+      {
+        "label": "Other simulations & games by this developer on itch.io",
+        "url": "https://cyanidesayonara.itch.io",
+        "footnoteNum": 14
+      }
+    ],
+    "footnotes": {
+      "fn_map_territory": "¹ Per E.T.A. Eschaton Bylaw §2.1, real-world meteorological phenomena fall strictly upon the chalked representational plane (the map) and confer zero thermal attenuation upon sovereign garment-cities (the territory).",
+      "fn_megatonnage": "² Standard dead, bald Wilson or Penn practice balls equal 5 megatons nominal yield unless downgraded to a Ground-Burst Dud by GAMESTAT.",
+      "fn_spasex": "³ SPASEX: Spasmodic Exchange. Occurs when deterrence math fails, Launch Caps lift, and upperclassmen begin yelling over each other in the snow.",
+      "fn_promo": "¹⁴ See also: additional non-thermonuclear web games hosted on the developer's itch.io page."
+    }
+  },
+  "terminology": {
+    "matchName": "Eschaton",
+    "refereeTitle": "GAMESTAT",
+    "terminalTitle": "YUSHITYU 2007 CRT // GAMESTAT OS v4.2",
+    "ammoUnitSingular": "Ball (5 MT)",
+    "ammoUnitPlural": "Balls",
+    "tiltMeterLabel": "Table Tilt",
+    "meltdownLabel": "MAGIC CIRCLE BROKEN",
+    "breakButtonLabel": "Break the Magic Circle",
+    "truceCapLabel": "White Beanie",
+    "ledgerTitle": "ENDSTAT LEDGER",
+    "targetTypes": {
+      "major_city": {
+        "label": "Winter Parka",
+        "code": "SACPOP",
+        "description": "High-value metropolitan target. Hard to miss, devastating to lose."
+      },
+      "minor_city": {
+        "label": "Knit Beanie",
+        "code": "INDDIR",
+        "description": "Compact regional hub. Light enough to drift in heavy crosswinds."
+      },
+      "silo": {
+        "label": "High-Top Sneaker",
+        "code": "SILO",
+        "description": "Hardened launch site. Requires a direct hit to neutralize."
+      },
+      "infra": {
+        "label": "Tennis Duffel",
+        "code": "SUFDDIR",
+        "description": "Power & logistics node. Collateral fallout spreads if ruptured."
+      }
+    }
+  },
+  "factions": {
+    "faction_01": {
+      "id": "faction_01",
+      "code": "AMNAT",
+      "displayName": "U.S. & NATO",
+      "leaderName": "LaMont Chu",
+      "subordinates": [
+        "Possalthwaite",
+        "McKenna"
+      ],
+      "startingBalls": 80,
+      "turnLaunchCap": 16,
+      "archetype": "Hegemonic Diplomat",
+      "palette": {
+        "primary": "#2563eb",
+        "secondary": "#1e3a8a",
+        "accent": "#dbeafe",
+        "skin": "#e8be9e"
+      },
+      "avatarProps": {
+        "hat": "none",
+        "hair": "neat_part",
+        "jacket": "eta_warmup_navy",
+        "accessory": "clipboard"
+      },
+      "perk": {
+        "id": "bilateral_ceasefire",
+        "name": "Bilateral Ceasefire",
+        "description": "Once per match, compel GAMESTAT to don the White Beanie for a 1-round freeze with one rival, reducing both factions' Tilt by 15%."
+      },
+      "neurosis": {
+        "id": "performance_anxiety",
+        "name": "Performance Anxiety",
+        "description": "Losing a major parka-city adds slight reticle jitter on the next lob; rejected diplomatic offers add +10% Tilt."
+      },
+      "barks": {
+        "round_start": [
+          "Okay, everybody breathe. Let's keep the escalation proportional this round.",
+          "AMNAT is ready to discuss de-escalation—seriously, my hands are freezing."
+        ],
+        "lob_launch": [
+          "Strictly calibrated deterrent lob inbound—check the arc, Otis!",
+          "This is a measured response! Don't make me dump the whole hopper!"
+        ],
+        "lob_hit": [
+          "Clean contact on the sleeve! Otis, log that before Ann starts yelling.",
+          "Direct INDDIR verified. Now can we please sit down and talk peace?"
+        ],
+        "wind_whiff": [
+          "That gust took it two meters wide! My ranking cannot handle this kind of variance.",
+          "No, no, no—the wind sheared right over the baseline!"
+        ],
+        "take_damage": [
+          "Hey! That's my good warm-up parka! You just vaporized the Midwest!",
+          "Otis, check the blast radius on that—there's no way that clipped the collar!"
+        ],
+        "perk_used": [
+          "White Beanie! Otis, put the White Beanie on—we are freezing hostilities right now!"
+        ],
+        "dispute_filed": [
+          "Hold everything! Let's table the SPASEX for thirty seconds and read the manual!"
+        ],
+        "dispute_won": [
+          "Thank you! Rules exist so we don't turn into animals out here."
+        ],
+        "dispute_lost": [
+          "Unbelievable. If I pull a hamstring stressing over this ruling, it's on you guys."
+        ],
+        "body_shot_attacker": [
+          "That slipped! I swear on my WhataBurger ranking, my glove was wet!"
+        ],
+        "body_shot_victim": [
+          "Ow! Right in the ribs?! You can't lob at a player—I have singles drills tomorrow!"
+        ],
+        "high_tilt": [
+          "I am literally sweating through two sweatshirts in November! Just follow the math!"
+        ],
+        "meltdown_start": [
+          "Guys! Stop throwing! Coach deLint is going to make us run suicides until Easter!"
+        ],
+        "victory": [
+          "Hegemony secured—and nobody even broke a racquet. Textbook deterrence."
+        ],
+        "defeat": [
+          "Great. Total strategic collapse and my fingers are completely numb."
+        ]
+      }
+    },
+    "faction_02": {
+      "id": "faction_02",
+      "code": "SOVWAR",
+      "displayName": "USSR & Warsaw Pact",
+      "leaderName": "Ann Kittenplan",
+      "subordinates": [
+        "Tim Peterson"
+      ],
+      "startingBalls": 80,
+      "turnLaunchCap": 16,
+      "archetype": "Relentless Retaliator",
+      "palette": {
+        "primary": "#dc2626",
+        "secondary": "#7f1d1d",
+        "accent": "#fee2e2",
+        "skin": "#f1c7a7"
+      },
+      "avatarProps": {
+        "hat": "none",
+        "hair": "crew_cut",
+        "jacket": "track_crimson",
+        "accessory": "racquet_heavy"
+      },
+      "perk": {
+        "id": "dead_hand_retaliation",
+        "name": "Dead Hand Retaliation",
+        "description": "After absorbing heavy damage, gain +4 Turn Launch Cap and 25% reduced wind drift on your next round's lobs."
+      },
+      "neurosis": {
+        "id": "hair_trigger_escalation",
+        "name": "Hair-Trigger Escalation",
+        "description": "Gains +25% bonus Tilt from disputes. Taking a direct body shot immediately spikes Tilt to 100%."
+      },
+      "barks": {
+        "round_start": [
+          "Stop stalling and step behind your chalk line. SOVWAR is locked and loaded.",
+          "If anybody nudges my sneaker-silo one millimeter, I'm emptying the bucket."
+        ],
+        "lob_launch": [
+          "Five megatons straight down your throat—track THAT, Lord!",
+          "You wanted escalation? Here's your escalation!"
+        ],
+        "lob_hit": [
+          "BOOM. Count the collateral SUFDDIR and stay off the baseline!",
+          "Dead center on the duffel. Wipe it off the map, Otis!"
+        ],
+        "wind_whiff": [
+          "Stupid Massachusetts wind! That ball was dead flat too!",
+          "Don't laugh, Ingersoll—my next three are going lower and harder!"
+        ],
+        "take_damage": [
+          "Oh, you think that's cute? Dead Hand is active. Good luck next turn.",
+          "Fine! Hit my parka! Watch what happens to your launch cap when I answer!"
+        ],
+        "perk_used": [
+          "Dead Hand Retaliation triggered! Four extra warheads, flat trajectory—duck!"
+        ],
+        "dispute_filed": [
+          "For Christ's sake, Otis, look at the chalk mark and stop letting them stall!"
+        ],
+        "dispute_won": [
+          "Damn right. Now shut up and calculate the casualties."
+        ],
+        "dispute_lost": [
+          "That is pure legalistic garbage! You're bending the calculus for AMNAT!"
+        ],
+        "body_shot_attacker": [
+          "Shouldn't have been standing in my blast cone!"
+        ],
+        "body_shot_victim": [
+          "WHO JUST THREW THAT?! THAT'S IT—THE MAP IS OVER! GET OVER HERE!"
+        ],
+        "high_tilt": [
+          "One more word about 'thermal attenuation' and I'm flipping that computer cart!"
+        ],
+        "meltdown_start": [
+          "FORGET THE MEGACURIES—EVERYBODY'S CATCHING A TENNIS BALL!"
+        ],
+        "victory": [
+          "Total SOVWAR dominance. Pick up your hats and get off Court 14."
+        ],
+        "defeat": [
+          "Rigged wind, dead balls, and spineless allies. Rematch after dinner."
+        ]
+      }
+    },
+    "faction_03": {
+      "id": "faction_03",
+      "code": "REDCHI",
+      "displayName": "People's Republic of China",
+      "leaderName": "The Unnamed 13-Year-Olds",
+      "subordinates": [
+        "Junior Partner"
+      ],
+      "startingBalls": 65,
+      "turnLaunchCap": 13,
+      "archetype": "Cold, Surgical Opportunist",
+      "palette": {
+        "primary": "#d97706",
+        "secondary": "#78350f",
+        "accent": "#fef3c7",
+        "skin": "#ecc39d"
+      },
+      "avatarProps": {
+        "hat": "oversized_beanie_duo",
+        "hair": "hidden",
+        "jacket": "puffer_ochre",
+        "accessory": "twin_buckets"
+      },
+      "perk": {
+        "id": "quiet_second_strike",
+        "name": "Quiet Second-Strike",
+        "description": "Ball allocations remain hidden until launch. Gain +15% blast radius against factions currently involved in a dispute."
+      },
+      "neurosis": {
+        "id": "zero_diplomatic_clout",
+        "name": "Zero Diplomatic Clout",
+        "description": "Suffers a -1 vote penalty during Rules Disputes and cannot initiate Bilateral Ceasefires."
+      },
+      "barks": {
+        "round_start": [
+          "REDCHI declines comment. Awaiting ballistic phase.",
+          "Allocations logged silently. Proceed."
+        ],
+        "lob_launch": [
+          "Launching surgical strike on Sector 4 beanie.",
+          "Trajectory computed. Wind compensation nominal."
+        ],
+        "lob_hit": [
+          "Claiming direct INDDIR. Requesting GAMESTAT verification.",
+          "Target neutralized. Updating casualty ledger."
+        ],
+        "wind_whiff": [
+          "Crosswind exceeded 11 knots. Recalibrating elevation.",
+          "Deviation noted. Adjusting second-strike vector."
+        ],
+        "take_damage": [
+          "Minor perimeter loss absorbed. Continuing sequence.",
+          "Noted. Adding attacker to retaliatory queue."
+        ],
+        "perk_used": [
+          "Hidden salvo deployed while superpowers argued. Optimal window achieved."
+        ],
+        "dispute_filed": [
+          "Submitting brief procedural objection. See Bylaw 4.3."
+        ],
+        "dispute_won": [
+          "Ruling aligns with mathematical reality."
+        ],
+        "dispute_lost": [
+          "Expected bias from older dorm wings. Resuming play."
+        ],
+        "body_shot_attacker": [
+          "Apparatus obstructed flight path. Not our error."
+        ],
+        "body_shot_victim": [
+          "Physical contact logged. Upgrading retaliation priority."
+        ],
+        "high_tilt": [
+          "Upperclassmen noise levels are interfering with trigonometry."
+        ],
+        "meltdown_start": [
+          "Simulation integrity: 0%. Evacuating with our own balls."
+        ],
+        "victory": [
+          "Superpowers self-destructed. REDCHI inherits the courts."
+        ],
+        "defeat": [
+          "Suboptimal outcome. Reviewing wind tables before next holiday."
+        ]
+      }
+    },
+    "faction_04": {
+      "id": "faction_04",
+      "code": "INDPAK",
+      "displayName": "India & Pakistan",
+      "leaderName": "J.J. Penn",
+      "subordinates": [],
+      "startingBalls": 60,
+      "turnLaunchCap": 12,
+      "archetype": "Aggressive Rules-Lawyer",
+      "palette": {
+        "primary": "#059669",
+        "secondary": "#064e3b",
+        "accent": "#d1fae5",
+        "skin": "#c68b59"
+      },
+      "avatarProps": {
+        "hat": "none",
+        "hair": "messy_curls",
+        "jacket": "windbreaker_emerald",
+        "accessory": "crooked_glasses_rulebook"
+      },
+      "perk": {
+        "id": "appeal_to_god",
+        "name": "Appeal to God",
+        "description": "Twice per match, freeze damage calculation after an incoming hit to force an immediate Rules Dispute over hit validity."
+      },
+      "neurosis": {
+        "id": "map_territory_blindness",
+        "name": "Map-Territory Blindness",
+        "description": "Every Rules Dispute filed by Penn annoys the entire court, adding +10% Tilt to all other factions."
+      },
+      "barks": {
+        "round_start": [
+          "Before we start, I'd like it entered into the log that snow is accumulating on Karachi.",
+          "Keep your toes behind the service line—I am watching every foot-fault today."
+        ],
+        "lob_launch": [
+          "Fully bylaw-compliant airburst away! Watch the bounce!",
+          "Calculated to three decimal places—take notes, people!"
+        ],
+        "lob_hit": [
+          "Full surface contact! Not a graze—Otis, enter that as maximum yield!",
+          "Textbook strike! And before you object, my heel never touched the chalk!"
+        ],
+        "wind_whiff": [
+          "Wait—that gust shifted the beanie BEFORE impact! That should be a re-lob!",
+          "Objection! Atmospheric interference invalidates that trajectory!"
+        ],
+        "take_damage": [
+          "That hit the rubber toe of the sneaker, not the laces—that's indirect at best!",
+          "Hold it! Under Sub-Clause 4, wet snow cuts thermal yield in half!"
+        ],
+        "perk_used": [
+          "APPEAL TO GOD! Freeze the terminal, Otis—we are litigating that bounce right now!"
+        ],
+        "dispute_filed": [
+          "Point of order! If real snow lands on the map, we HAVE to model nuclear winter!"
+        ],
+        "dispute_won": [
+          "Ha! Precedent established! Read the footnotes next time!"
+        ],
+        "dispute_lost": [
+          "That ruling is completely inconsistent with last October's match and you know it!"
+        ],
+        "body_shot_attacker": [
+          "Technically, since he's wearing his own territory's scarf, that's a legal target!"
+        ],
+        "body_shot_victim": [
+          "You knocked my glasses crooked! That is a Class-A bylaw infraction!"
+        ],
+        "high_tilt": [
+          "Don't tell me to calm down—if the axioms collapse, what are we even doing out here?!"
+        ],
+        "meltdown_start": [
+          "I AM FILING A FORMAL PROTEST WHILE DODGING THESE BALLS!"
+        ],
+        "victory": [
+          "Victory through superior strategy and superior statutory interpretation."
+        ],
+        "defeat": [
+          "I lost on a technicality! I'm appealing the final EndStat audit!"
+        ]
+      }
+    },
+    "faction_05": {
+      "id": "faction_05",
+      "code": "IRLIBSYR",
+      "displayName": "Iran/Iraq, Libya & Syria",
+      "leaderName": "Evan Ingersoll",
+      "subordinates": [],
+      "startingBalls": 60,
+      "turnLaunchCap": 12,
+      "archetype": "Spoiler & Chaos Agent",
+      "palette": {
+        "primary": "#7c3aed",
+        "secondary": "#4c1d95",
+        "accent": "#ede9fe",
+        "skin": "#e3b896"
+      },
+      "avatarProps": {
+        "hat": "knit_watchcap",
+        "hair": "shaggy",
+        "jacket": "hoodie_slate",
+        "accessory": "rossignol_racquet"
+      },
+      "perk": {
+        "id": "spoiler_utility",
+        "name": "Spoiler Utility",
+        "description": "Earn +25% bonus score whenever AMNAT and SOVWAR bomb each other or break a ceasefire. Unlocks Rogue Airburst lobs."
+      },
+      "neurosis": {
+        "id": "the_taboo_shot",
+        "name": "The Taboo Shot",
+        "description": "UI openly offers an 'Aim at Player' lock. Body shots award zero Strategic Score but massively spike target Tilt."
+      },
+      "barks": {
+        "round_start": [
+          "Aw, look at the superpowers playing nice. Let's see how long that lasts.",
+          "IRLIBSYR has plenty of balls and absolutely nothing to lose."
+        ],
+        "lob_launch": [
+          "Special delivery for the negotiating table—heads up!",
+          "Let's drop a little Rogue Airburst right between the two big dogs."
+        ],
+        "lob_hit": [
+          "Ooh, pretty! Nothing ruins a peace treaty like a five-megaton souvenir.",
+          "Direct hit. Hey Ann, pretty sure LaMont told me to aim there."
+        ],
+        "wind_whiff": [
+          "Whoops. Missed the hat, almost clipped the ref. Better luck next toss.",
+          "Relax, it was a warning shot. Mostly."
+        ],
+        "take_damage": [
+          "Big deal. Burn my beanie—I've still got sixty balls and an attitude.",
+          "Cute retaliation. You're wasting good megatonnage on a regional power."
+        ],
+        "perk_used": [
+          "Rogue Airburst away! Two targets, one lob, maximum diplomatic misery!"
+        ],
+        "dispute_filed": [
+          "Wait—if snow counts as fallout, can I claim my cold toes as collateral damage?"
+        ],
+        "dispute_won": [
+          "God bless chaos. Keep the arguments rolling, Penn."
+        ],
+        "dispute_lost": [
+          "Whatever. Rules are only fun until somebody snaps anyway."
+        ],
+        "body_shot_attacker": [
+          "Hey, if you're standing inside the territory, you're part of the megatonnage, pal."
+        ],
+        "body_shot_victim": [
+          "Oh, we're doing headshots now? Fantastic. Now it's a real holiday."
+        ],
+        "high_tilt": [
+          "Look at Chu sweating. Look at Ann shaking. One tiny nudge and this whole court explodes."
+        ],
+        "meltdown_start": [
+          "THERE IT GOES! Grab a hopper and aim for the computer cart!"
+        ],
+        "victory": [
+          "Didn't need eighty balls—just needed everybody else to lose their minds."
+        ],
+        "defeat": [
+          "Sure, I lost on points, but I definitely won on emotional damage."
+        ]
+      }
+    },
+    "faction_06": {
+      "id": "faction_06",
+      "code": "SOUTHAF",
+      "displayName": "Southern Africa",
+      "leaderName": "Josh Gopnik",
+      "subordinates": [],
+      "startingBalls": 55,
+      "turnLaunchCap": 11,
+      "archetype": "Petty Grudge-Holder",
+      "palette": {
+        "primary": "#0891b2",
+        "secondary": "#164e63",
+        "accent": "#cffafe",
+        "skin": "#efc4a0"
+      },
+      "avatarProps": {
+        "hat": "none",
+        "hair": "fluffy_side",
+        "jacket": "fleece_teal",
+        "accessory": "crossed_arms"
+      },
+      "perk": {
+        "id": "dorm_grudge",
+        "name": "Dorm Grudge",
+        "description": "Secretly mark one Rival on Round 1. Lobs at your Rival gain a wind-compensated arc preview; peaceful turns salvage +2 fence balls."
+      },
+      "neurosis": {
+        "id": "bunker_mentality",
+        "name": "Bunker Mentality",
+        "description": "If you lose over 30% of targets while Neutral, you reject all alliances and auto-vote 'Maximum Chaos' on every dispute."
+      },
+      "barks": {
+        "round_start": [
+          "SOUTHAF announces strict neutrality. Also, I still know who stole my laundry dryer Tuesday.",
+          "Leave my baseline alone and nobody gets hurt. Simple."
+        ],
+        "lob_launch": [
+          "Strictly defensive counter-battery fire. Nothing personal. Okay, slightly personal.",
+          "I've been lining this shot up since breakfast."
+        ],
+        "lob_hit": [
+          "That's for my wet towels—and for bombing a neutral power.",
+          "Right on the laces. Salvaged fence balls hit just as hard, huh?"
+        ],
+        "wind_whiff": [
+          "Great. Even the November weather has a vendetta against me.",
+          "Fine. Next ball gets extra topspin."
+        ],
+        "take_damage": [
+          "Seriously?! I literally JUST declared neutrality! That's it—no alliances for anyone!",
+          "Oh, you're going on the list. Top of the list."
+        ],
+        "perk_used": [
+          "Grudge trajectory locked. Wind compensation active—say goodbye to your beanie."
+        ],
+        "dispute_filed": [
+          "I don't even care about the bylaw, I just want whichever ruling hurts my rival most."
+        ],
+        "dispute_won": [
+          "Finally, a little justice on Court 14."
+        ],
+        "dispute_lost": [
+          "Of course. Nobody ever listens to SOUTHAF until we start lobbing."
+        ],
+        "body_shot_attacker": [
+          "Consider that a belated dorm-hallway penalty."
+        ],
+        "body_shot_victim": [
+          "You hit a NEUTRAL player?! Bunker Mentality engaged—burn it all down!"
+        ],
+        "high_tilt": [
+          "I tried being the reasonable one! Now I'm voting chaos on every single card!"
+        ],
+        "meltdown_start": [
+          "Everybody back off my side of the net—I've got a full hopper of vengeance!"
+        ],
+        "victory": [
+          "Patience, neutrality, and one deeply held petty grudge. Works every time."
+        ],
+        "defeat": [
+          "I'm remembering who voted against me when it's time to share court time tomorrow."
+        ]
+      }
+    }
+  },
+  "sideline": {
+    "gamestat": {
+      "id": "otis_lord",
+      "name": "Otis P. Lord",
+      "title": "GAMESTAT",
+      "palette": {
+        "primary": "#16a34a",
+        "accent": "#dcfce7",
+        "skin": "#f2cba9"
+      },
+      "avatarProps": {
+        "hat": "propeller_beanie",
+        "accessory": "umbrella_and_crt"
+      },
+      "barks": {
+        "round_open": [
+          "GAMESTAT online. Wind vector logged. Please stop leaning on my extension cord.",
+          "Yushityu terminal calibrated. Sniffles nominal. Commence diplomacy phase."
+        ],
+        "calculating": [
+          "Integrating blast overlap... hold on, my nose is dripping on the keypad...",
+          "Computing megatonnage-to-surface ratios... stop shouting, I lost my carry-over!"
+        ],
+        "white_beanie_on": [
+          "White Beanie is ON. Bilateral ceasefire active—step back from the baselines!"
+        ],
+        "dispute_prompt": [
+          "Formal Dispute logged! Courtroom Scrum at the cart—fifteen seconds to argue!"
+        ],
+        "high_global_tilt": [
+          "Warning: Global Tilt critical! Please do not shove anyone near the CRT monitor!"
+        ],
+        "meltdown_panic": [
+          "THE AXIOMS HAVE FAILED! SAVE THE TERMINAL! MY HEAD DOES NOT FIT IN THIS MONITOR!"
+        ]
+      }
+    },
+    "tutorialGuide": {
+      "id": "michael_pemulis",
+      "name": "Michael Pemulis",
+      "title": "Rules Enforcer",
+      "palette": {
+        "primary": "#475569",
+        "accent": "#f8fafc",
+        "skin": "#e8be9e"
+      },
+      "avatarProps": {
+        "hat": "yachting_cap",
+        "accessory": "pencil_and_clipboard"
+      },
+      "tutorialSteps": [
+        {
+          "step": 1,
+          "title": "The Map Is Not the Territory",
+          "text": "Listen up, junior. Four tennis courts equal the planet. Parkas are cities, sneakers are silos, and bald Wilson balls are 5-megaton warheads. Simple."
+        },
+        {
+          "step": 2,
+          "title": "Read the Wind, Respect the Cap",
+          "text": "Check the fence windsock before you lob—November gusts bend high arcs like crazy. You can't dump all your balls on Turn 1; watch your Launch Cap."
+        },
+        {
+          "step": 3,
+          "title": "Argue Like a Prep-School Lawyer",
+          "text": "When snow falls or a bounce looks sketchy, file a Rules Dispute at Otis's cart. Just remember: every petty argument pumps up the court's Tilt Meter."
+        },
+        {
+          "step": 4,
+          "title": "Don't Break the Magic Circle (Unless...)",
+          "text": "Rule #1: Never lob at a human player—players are apparatus, not targets. If Tilt hits 100%, the whole simulation collapses into a dodgeball brawl before Coach deLint shuts us down."
+        }
+      ],
+      "interjections": {
+        "map_territory_violation": [
+          "Jaysus! You can only launch against the territory, NOT the map! Read the axioms!",
+          "Snow falls on the tennis court, not on Kazakhstan! Keep it together, people!"
+        ],
+        "foot_fault": [
+          "Heel was over the chalk, pal—don't make me fetch the measuring tape."
+        ],
+        "body_shot": [
+          "Whoa, hey! Players are launch apparatus! You peg another kid and the whole math dies!"
+        ]
+      }
+    },
+    "commentator": {
+      "id": "jim_troeltsch",
+      "name": "Jim Troeltsch",
+      "title": "Pavilion Radio Play-by-Play",
+      "avatarProps": {
+        "hat": "radio_headset",
+        "accessory": "towel_mic"
+      },
+      "playByPlay": {
+        "airball": [
+          "Oh, my—that lob caught a brutal crosswind and sailed clear into the chain-link.",
+          "A tough look from the baseline as five megatons bounce harmlessly toward the parking lot."
+        ],
+        "direct_hit": [
+          "Dead center on the parka! Folks in the pavilion are really feeling the fallout on that one.",
+          "Textbook high-arc delivery—that knit beanie never stood a chance."
+        ],
+        "betrayal": [
+          "Ooh, a sudden shift in geopolitics here on Court 14—so much for that bilateral handshake!",
+          "And the White Beanie comes flying off! Diplomacy just took a massive unforced error."
+        ],
+        "body_shot": [
+          "Oh, my... that was nowhere near a sneaker. That ball went straight for the ribcage.",
+          "Listeners, we may have a serious breach of court decorum unfolding in real time."
+        ],
+        "meltdown": [
+          "And the magic circle has officially shattered! Kids are vaulting the net and Otis is clinging to his monitor!",
+          "Total Interdependence Day pandemonium out here—somebody check if deLint is coming up the hill!"
+        ],
+        "faculty_shutdown": [
+          "There's the whistle! Coach deLint has reached the gate—pack up your mittens, folks, Eschaton is over."
+        ]
+      }
+    },
+    "facultyThreat": {
+      "id": "coach_delint",
+      "name": "Coach deLint",
+      "title": "E.T.A. Prorector",
+      "warnings": {
+        "approaching": [
+          "FOOTSTEPS ON THE GRAVEL: Coach deLint spotted near Court 11! Keep voices down!",
+          "HOLD YOUR FIRE: Faculty silhouette by the clubhouse fence—pretend we're running lob drills!"
+        ],
+        "shutdown": [
+          "ALL RIGHT! DROP THE BALLS AND STEP AWAY FROM THE COMPUTER! EVERYBODY ON THE BASELINE FOR SUICIDES!"
+        ]
+      }
+    }
+  },
+  "disputes": [
+    {
+      "id": "dispute_snow_winter",
+      "title": "Real-World Snow = Nuclear Winter?",
+      "triggerHint": "Heavy Snowfall",
+      "flavor": "Fat November snowflakes are blanketing the blue hardcourt. Half the table insists this models atmospheric ash; Pemulis is turning purple.",
+      "rulingA": {
+        "label": "Strict Axiom: Snow Hits the Map, Not the Territory",
+        "effectSummary": "No weather damage change. Requester gains +15% Tilt.",
+        "verdictText": "Otis squints through his umbrella and upholds Pemulis's Axiom. Snow remains strictly non-nuclear."
+      },
+      "rulingB": {
+        "label": "Realism Slip: Count Snow as Nuclear Winter",
+        "effectSummary": "Thermal damage halved next round; fallout lasts +1 round; +20% Global Tilt.",
+        "verdictText": "The map bleeds into the territory! Everybody groans as Otis frantically re-keys the attenuation curve."
+      },
+      "pemulisComment": "If real snow counts as fallout, then stepping on a beanie means God crushed Karachi!"
+    },
+    {
+      "id": "dispute_karachi_graze",
+      "title": "Karachi: Direct or Indirect Hit?",
+      "triggerHint": "Bounce Within 0.5m of Target",
+      "flavor": "The ball bounced two inches shy of the sneaker laces, rolled into the sole, and tipped it sideways. Four players are already crowding the chalk mark.",
+      "rulingA": {
+        "label": "Rule Direct Hit (100% INDDIR)",
+        "effectSummary": "Full warhead damage applied. Defender gains +20% Tilt.",
+        "verdictText": "Contact is contact! Otis enters full metropolitan vaporization into the CRT."
+      },
+      "rulingB": {
+        "label": "Downgrade to Indirect Fallout (40%)",
+        "effectSummary": "Reduced blast damage. Attacker gains +20% Tilt.",
+        "verdictText": "Downgraded to perimeter scorch! The attacker kicks a pile of slush in disgust."
+      },
+      "pemulisComment": "We're measuring a tennis ball against a size-ten Reebok, people—pick a number!"
+    },
+    {
+      "id": "dispute_player_gear",
+      "title": "Gear Worn by a Player = Valid Target?",
+      "triggerHint": "Player Body Hit",
+      "flavor": "A high lob bounced squarely off a player's shoulder. The attacker claims that since they're wearing their faction's team coat, it counts as sovereign soil.",
+      "rulingA": {
+        "label": "Apparatus Immunity (Fine 5 Balls)",
+        "effectSummary": "Players are not targets. Attacker forfeits 5 balls to GAMESTAT.",
+        "verdictText": "Strict immunity enforced! Attacker grudgingly dumps five bald Wilsons into Otis's hopper."
+      },
+      "rulingB": {
+        "label": "Coat Counts as Territory (+25% Global Tilt)",
+        "effectSummary": "Damage stands! Massive Global Tilt spike—Meltdown imminent.",
+        "verdictText": "Catastrophic precedent set! Everyone immediately starts eyeing each other's winter jackets."
+      },
+      "pemulisComment": "Are you out of your minds?! You just legalized pelting each other in the face!"
+    },
+    {
+      "id": "dispute_wind_drift",
+      "title": "Wind-Blown Target Drift",
+      "triggerHint": "Crosswind Moves Light Target",
+      "flavor": "A sudden gust rolled an empty knit beanie half a meter off its chalked X right before the incoming warhead landed where it used to be.",
+      "rulingA": {
+        "label": "Play the Beanie Where It Lies",
+        "effectSummary": "Target stays shifted; incoming strike recalculated as a miss.",
+        "verdictText": "Wind drift stands! The defender smirks while the attacker demands an audit."
+      },
+      "rulingB": {
+        "label": "Reset to Chalk X + Free Re-Lob",
+        "effectSummary": "Target anchored back to chalk mark; attacker gets 1 free re-lob.",
+        "verdictText": "Beanie pinned down with a stray water bottle—attacker steps back up for a mulligan."
+      },
+      "pemulisComment": "Put a rock inside the hat next time so Moscow doesn't blow into the doubles alley."
+    },
+    {
+      "id": "dispute_foot_fault",
+      "title": "Foot-Fault on the Baseline",
+      "triggerHint": "Stepping Over Launch Line",
+      "flavor": "Somebody leaned way too far across the chalk baseline to get extra distance on a 5-MT heave, and J.J. Penn spotted the toe drag immediately.",
+      "rulingA": {
+        "label": "Strict Foot-Fault (Void Strike)",
+        "effectSummary": "Strike cancelled; ball forfeited to GAMESTAT.",
+        "verdictText": "Whistle blown! Strike erased from the ledger and the ball is confiscated."
+      },
+      "rulingB": {
+        "label": "Verbal Warning Only",
+        "effectSummary": "Strike stands as thrown. Victim gains +10% Tilt.",
+        "verdictText": "Warning issued—though half the court is now creeping two feet past their baselines."
+      },
+      "pemulisComment": "This is a tennis academy, not a bowling alley—keep your sneakers behind the chalk."
+    },
+    {
+      "id": "dispute_bald_dud",
+      "title": "The 'Dead & Bald' Dud",
+      "triggerHint": "Zero-Bounce Waterlogged Ball",
+      "flavor": "A waterlogged practice ball hit the cold asphalt with a sad wet thplat and refused to bounce. Is a flat ball a dud warhead or a dirty ground-burst?",
+      "rulingA": {
+        "label": "Declare Dud Warhead (0 Damage)",
+        "effectSummary": "Zero damage dealt; warhead wasted.",
+        "verdictText": "Confirmed dud! The soggy Wilson rolls quietly into the net."
+      },
+      "rulingB": {
+        "label": "Reclassify as Ground-Burst Fallout",
+        "effectSummary": "-25% blast radius, but lingering fallout damage doubles next round.",
+        "verdictText": "Dirty ground-burst logged! Otis draws a bright green hazard ring on the CRT."
+      },
+      "pemulisComment": "Half the hopper came out of the drainage ditch—you get what you lob."
+    },
+    {
+      "id": "dispute_white_beanie",
+      "title": "White Beanie Violation",
+      "triggerHint": "Lob During Ceasefire",
+      "flavor": "Someone launched a sneaky volley while Otis was still wearing the White Beanie of Bilateral Peace Talks. Was it an accidental slip or a sneak attack?",
+      "rulingA": {
+        "label": "Uphold Ceasefire (4-Ball Penalty)",
+        "effectSummary": "Peace holds; offender loses 4 balls in reparations.",
+        "verdictText": "White Beanie authority upheld! Offender forks over four balls under protest."
+      },
+      "rulingB": {
+        "label": "Peace Collapses (+4 Launch Caps)",
+        "effectSummary": "Ceasefire shatters immediately; every faction's Launch Cap increases by +4 next round.",
+        "verdictText": "Otis yanks off the White Beanie—total diplomatic breakdown across all four courts!"
+      },
+      "pemulisComment": "Respect the White Beanie! It's literally the only thing keeping Ann out of the red!"
+    },
+    {
+      "id": "dispute_umbrella_typo",
+      "title": "Otis's Umbrella Distraction",
+      "triggerHint": "Heavy Snow + High Global Tilt",
+      "flavor": "While juggling his umbrella and wiping his nose, Otis hit an extra digit on the Yushityu keypad. Nobody agrees whether to reboot the formula or let God's typo stand.",
+      "rulingA": {
+        "label": "Pause & Recalibrate Terminal",
+        "effectSummary": "Clean math restored; -10% Global Tilt while everyone catches their breath.",
+        "verdictText": "Otis blows his nose, hits CLEAR, and restores sanity to the scoreboard."
+      },
+      "rulingB": {
+        "label": "Let the Typo Stand (Random 2x Yield!)",
+        "effectSummary": "One random strike this round deals DOUBLE megatonnage; +15% Global Tilt.",
+        "verdictText": "GAMESTAT's word is final—even with a stray exponent! Brace for a 10-MT freak blast!"
+      },
+      "pemulisComment": "Never ask a kid with a head cold to do multivariable calculus in sleet."
+    }
+  ],
+  "hazards": [
+    {
+      "id": "hazard_crosswind_squall",
+      "title": "Nov. 8 Crosswind Squall",
+      "announcement": "Gale-force gusts whip across Courts 11–14! Watch the fence windsock.",
+      "effectSummary": "Strong lateral wind force bends high-arc lobs by up to 2–3 meters.",
+      "troeltschComment": "That windsock is standing straight out like a starch-pressed flag, folks."
+    },
+    {
+      "id": "hazard_melting_snow",
+      "title": "Melting Snow Stars",
+      "announcement": "Wet dark slush patches spread across the blue hardcourt!",
+      "effectSummary": "Balls lose 50% bounce elasticity—skidding flat instead of hopping onto targets.",
+      "troeltschComment": "Slick footing out there—expect skidding low bounces all round."
+    },
+    {
+      "id": "hazard_flat_bucket",
+      "title": "Flat-Ball Hopper",
+      "announcement": "Fresh balls ran out—everyone is digging into the dead, bald practice hopper!",
+      "effectSummary": "Maximum throw range drops by 20% for this round.",
+      "troeltschComment": "You can hear the dull thud from the bleachers. Heavy arms required."
+    },
+    {
+      "id": "hazard_faculty_footsteps",
+      "title": "Faculty Footsteps Near the Gate",
+      "announcement": "Shhh! Coach deLint's keys just jingled near the clubhouse path!",
+      "effectSummary": "Body shots and loud Disputes this round risk an immediate Faculty Shutdown.",
+      "troeltschComment": "Lowering my voice here in the booth... everyone is suddenly pretending to practice serves."
+    },
+    {
+      "id": "hazard_pavilion_clatter",
+      "title": "Pavilion Chair Collapse",
+      "announcement": "CRASH! A spectator's folding chair just folded right over their ankles in the bleachers!",
+      "effectSummary": "Brief camera shake and 2-second distraction rumble during aiming.",
+      "troeltschComment": "Oh, my—legs completely tangled in aluminum tubing up in Row 3."
+    }
+  ],
+  "bulletins": [
+    {
+      "id": "bulletin_albania",
+      "headline": "ENDSTAT FLASH: ITALY INVADES ALBANIA",
+      "flavor": "Otis Lord smiles enigmatically and taps the CRT. Geopolitical shockwaves ripple through the Warsaw Pact.",
+      "effectSummary": "SOVWAR gains +10% Tilt and must launch at least 2 balls this round or lose Strategic Score."
+    },
+    {
+      "id": "bulletin_flat_tire",
+      "headline": "ENDSTAT FLASH: AIR FORCE TWO GETS A FLAT TIRE",
+      "flavor": "Command-and-control logistics snag delays AMNAT's diplomatic envoy somewhere outside Dayton.",
+      "effectSummary": "AMNAT's Turn Launch Cap is reduced by -3 balls for this round."
+    },
+    {
+      "id": "bulletin_provo",
+      "headline": "ENDSTAT FLASH: ALL COMMS FROM PROVO, UT CEASE",
+      "flavor": "Static fills the green phosphor screen. Nobody is entirely sure who pressed the button, or why Provo.",
+      "effectSummary": "One random minor AMNAT target is knocked out before the Lob Phase begins."
+    },
+    {
+      "id": "bulletin_refrigerator",
+      "headline": "HOTLINE INTERCEPT: 'IS YOUR REFRIGERATOR RUNNING?'",
+      "flavor": "Prank static floods the red-phone channel between superpower baselines.",
+      "effectSummary": "Private diplomacy chat between AMNAT and SOVWAR is scrambled with prank text for 1 round."
+    },
+    {
+      "id": "bulletin_red_sea",
+      "headline": "ENDSTAT FLASH: SILKWORM TORPEDO INCIDENT IN THE RED SEA",
+      "flavor": "Regional proxy escalation sends emergency tennis-ball shipments sliding under the chain-link fence.",
+      "effectSummary": "IRLIBSYR and REDCHI each receive +3 bonus balls for this round."
+    }
+  ],
+  "endings": {
+    "strategic_victory": {
+      "title": "STRATEGIC HEGEMONY",
+      "subtitle": "Deterrence Held (Barely)",
+      "epilogue": "Against all mathematical odds, the axioms survived eight rounds of sleet and teenage hubris. Otis prints the final megatonnage ledger before his fingers freeze solid."
+    },
+    "nuclear_winter_gambit": {
+      "title": "NUCLEAR WINTER GAMBIT",
+      "subtitle": "The Map Became the Territory",
+      "epilogue": "By weaponizing November snowfall and three consecutive bylaws, the victor froze the board solid. Pemulis is still muttering about set theory all the way back to the dorms."
+    },
+    "meltdown_survivor": {
+      "title": "LAST KID STANDING",
+      "subtitle": "Endgame Meltdown Champion",
+      "epilogue": "The chalk borders are ruined, forty tennis balls are lodged in the windscreens, and Otis's propeller beanie is spinning upside down in a snowdrift. Worth every minute."
+    },
+    "faculty_shutdown": {
+      "title": "COURTS SHUT DOWN BY FACULTY",
+      "subtitle": "Coach deLint Reached the Gate",
+      "epilogue": "One whistle ends the Cold War. Nobody wins Eschaton today—everyone wins thirty minutes of baseline sprints in wet sneakers instead."
+    }
+  }
+}

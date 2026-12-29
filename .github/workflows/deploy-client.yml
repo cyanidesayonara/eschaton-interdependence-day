@@ -1,0 +1,49 @@
+name: Build & Deploy (GitHub Pages + itch.io)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+      - name: Build Client (Canon Theme)
+        env:
+          VITE_PARTY_HOST: ${{ secrets.VITE_PARTY_HOST }}
+          VITE_THEME: canon
+        run: pnpm --filter client build
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/client/dist
+      - uses: actions/deploy-pages@v4
+
+      - name: Push HTML5 Build to itch.io
+        if: ${{ secrets.BUTLER_API_KEY != '' && secrets.ITCH_USERNAME != '' }}
+        uses: josephbmanley/butler-publish-itchio-action@master
+        env:
+          BUTLER_CREDENTIALS: ${{ secrets.BUTLER_API_KEY }}
+          CHANNEL: html5
+          ITCH_GAME: eschaton-interdependence-day
+          ITCH_USER: ${{ secrets.ITCH_USERNAME }}
+          PACKAGE: apps/client/dist
