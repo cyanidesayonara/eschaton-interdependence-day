@@ -3,16 +3,17 @@ name: Build & Deploy (GitHub Pages + itch.io)
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
-  test-and-deploy:
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      has_itch: ${{ steps.targets.outputs.has_itch }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -25,6 +26,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      - run: pnpm typecheck
 
       - name: Build Client (Canon Theme)
         env:
@@ -32,18 +34,61 @@ jobs:
           VITE_THEME: canon
         run: pnpm --filter client build
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client-dist
+          path: apps/client/dist
+
+      # The `secrets` context is not available in `if:` conditions, so the
+      # presence check happens here and is passed on as a job output.
+      - name: Check which deploy targets are configured
+        id: targets
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_USERNAME: ${{ secrets.ITCH_USERNAME }}
+        run: |
+          if [ -n "$BUTLER_API_KEY" ] && [ -n "$ITCH_USERNAME" ]; then
+            echo "has_itch=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_itch=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy-pages:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-dist
+          path: dist
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/client/dist
-      - uses: actions/deploy-pages@v4
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
 
+  deploy-itch:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.has_itch == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: client-dist
+          path: dist
       - name: Push HTML5 Build to itch.io
-        if: ${{ secrets.BUTLER_API_KEY != '' && secrets.ITCH_USERNAME != '' }}
         uses: josephbmanley/butler-publish-itchio-action@master
         env:
           BUTLER_CREDENTIALS: ${{ secrets.BUTLER_API_KEY }}
           CHANNEL: html5
           ITCH_GAME: eschaton-interdependence-day
           ITCH_USER: ${{ secrets.ITCH_USERNAME }}
-          PACKAGE: apps/client/dist
+          PACKAGE: dist

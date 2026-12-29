@@ -1,26 +1,34 @@
 // apps/client/src/net/LocalRoom.ts
 
-import { COURT_BOUNDS, createSeededRng } from "@shared/data/courtLayout";
+import { createSeededRng } from "@shared/data/courtLayout";
 import {
   type MatchStatsTracker,
   createMatchStatsTracker,
 } from "@shared/engine/awards";
 import {
+  type BotAttention,
   chooseBotDiplomacyPerk,
   chooseBotDisputeVote,
   chooseBotLobs,
   computeBotMeltdownInput,
 } from "@shared/engine/bots";
 import {
-  activateFactionPerk,
   castDisputeVote,
-  computeDeLintDistance,
-  createInitialMatchState,
-  evaluateMatchEnding,
-  executeBallTrade,
-  initializeMeltdown,
+  claimDisputeFiling,
   openDispute,
   resolveActiveDispute,
+} from "@shared/engine/disputes";
+import {
+  applyMeltdownInput,
+  evaluateMatchEnding,
+  getMeltdownPositions,
+  initializeMeltdown,
+  stepMeltdown,
+} from "@shared/engine/meltdown";
+import {
+  activateFactionPerk,
+  createInitialMatchState,
+  executeBallTrade,
   resolveLobPhase,
   sanitizePublicState,
   startNewRound,
@@ -44,9 +52,9 @@ const SOLO_PHASE_DURATIONS = {
   BRIEFING: 4_500,
   DIPLOMACY: 20_000,
   LOB_INPUT: 45_000,
-  SIMULATION_PLAYBACK: 6_500,
+  SIMULATION_PLAYBACK: 9_000,
   DISPUTE: 18_000,
-  AUDIT: 4_500,
+  AUDIT: 30_000, // a recap to read; Next Phase skips it
   MELTDOWN: 20_000,
   MELTDOWN_TICK: 100,
 } as const;
@@ -157,7 +165,7 @@ export class LocalRoom implements MatchTransport {
 
   private beginNextRound(): void {
     if (this.state.round >= this.state.maxRounds) {
-      this.finishMatch(false);
+      this.finishMatch();
       return;
     }
     startNewRound(this.state, this.nextRng());
@@ -183,6 +191,10 @@ export class LocalRoom implements MatchTransport {
         this.executeSimulation();
         break;
       case "SIMULATION_PLAYBACK": {
+        if (this.state.meltdownPending) {
+          this.enterMeltdown();
+          break;
+        }
         const nextDispute = this.state.pendingDisputeQueue.shift();
         if (nextDispute) {
           this.enterDispute(
@@ -227,9 +239,10 @@ export class LocalRoom implements MatchTransport {
 
   private executeSimulation(): void {
     const rng = this.nextRng();
+    const attention: BotAttention = {};
     for (const fid of FACTION_IDS) {
       if (!this.state.seats[fid].isBot) continue;
-      const botLobs = chooseBotLobs(this.state, fid, rng);
+      const botLobs = chooseBotLobs(this.state, fid, rng, attention);
       for (const lob of botLobs) {
         validateAndQueueLob(this.state, fid, lob);
       }
@@ -242,11 +255,6 @@ export class LocalRoom implements MatchTransport {
         this.stats.bodyShotsLandedBy[entry.factionId] =
           (this.stats.bodyShotsLandedBy[entry.factionId] ?? 0) + 1;
       }
-    }
-
-    if (outcome.facultyShutdownTriggered) {
-      this.finishMatch(true);
-      return;
     }
 
     const focusLob =
@@ -264,14 +272,6 @@ export class LocalRoom implements MatchTransport {
       },
     });
 
-    if (outcome.meltdownTriggered) {
-      this.clearTimers();
-      this.phaseTimerId = window.setTimeout(() => {
-        this.enterMeltdown();
-      }, 2400);
-      return;
-    }
-
     this.schedulePhase(
       "SIMULATION_PLAYBACK",
       SOLO_PHASE_DURATIONS.SIMULATION_PLAYBACK,
@@ -287,7 +287,7 @@ export class LocalRoom implements MatchTransport {
     this.stats.disputesFiledBy[filedBy] =
       (this.stats.disputesFiledBy[filedBy] ?? 0) + 1;
 
-    const { facultyShutdown } = openDispute(
+    const { facultyRaid } = openDispute(
       this.state,
       cardId,
       filedBy,
@@ -295,8 +295,9 @@ export class LocalRoom implements MatchTransport {
       SOLO_PHASE_DURATIONS.DISPUTE,
       referenceLobId,
     );
-    if (facultyShutdown) {
-      this.finishMatch(true);
+    if (facultyRaid) {
+      this.state.activeDispute = null;
+      this.enterMeltdown();
       return;
     }
 
@@ -357,7 +358,11 @@ export class LocalRoom implements MatchTransport {
       );
       return;
     }
-    this.schedulePhase("AUDIT", SOLO_PHASE_DURATIONS.AUDIT);
+    if (this.state.disputeReturnPhase === "DIPLOMACY") {
+      this.schedulePhase("DIPLOMACY", SOLO_PHASE_DURATIONS.DIPLOMACY);
+    } else {
+      this.schedulePhase("AUDIT", SOLO_PHASE_DURATIONS.AUDIT);
+    }
   }
 
   private enterMeltdown(): void {
@@ -387,124 +392,32 @@ export class LocalRoom implements MatchTransport {
     }, SOLO_PHASE_DURATIONS.MELTDOWN_TICK);
   }
 
-  private applyMeltdownInput(
-    roleId: SeatRoleId,
-    moveX: number,
-    moveZ: number,
-    throwAt?: [number, number, number],
-  ): void {
-    const m = this.state.meltdown;
-    if (!m) return;
-    const p = m.players[roleId];
-    if (p.eliminated) return;
-
-    const mag = Math.hypot(moveX, moveZ);
-    const nx = mag > 1 ? moveX / mag : moveX;
-    const nz = mag > 1 ? moveZ / mag : moveZ;
-    p.vx = nx * 7.2;
-    p.vz = nz * 7.2;
-
-    const now = Date.now();
-    if (throwAt && roleId !== "GAMESTAT" && now >= p.cooldownUntil) {
-      p.cooldownUntil = now + 550;
-      const dx = throwAt[0] - p.x;
-      const dz = throwAt[2] - p.z;
-      const dist = Math.hypot(dx, dz) || 1;
-      const speed = 18.0;
-      m.balls.push({
-        id: `mb_${now}_${Math.random().toString(36).slice(2, 5)}`,
-        ownerRoleId: roleId,
-        x: p.x,
-        y: 1.3,
-        z: p.z,
-        vx: (dx / dist) * speed,
-        vy: 3.1,
-        vz: (dz / dist) * speed,
-      });
-    }
-  }
-
   private stepMeltdown(): void {
     const m = this.state.meltdown;
     if (!m) return;
     const now = Date.now();
-    const dt = SOLO_PHASE_DURATIONS.MELTDOWN_TICK / 1000;
     const rng = this.nextRng();
 
     for (const roleId of [...FACTION_IDS, "GAMESTAT"] as SeatRoleId[]) {
       if (this.state.seats[roleId].isBot) {
         const input = computeBotMeltdownInput(this.state, roleId, rng);
-        this.applyMeltdownInput(roleId, input.moveX, input.moveZ, input.throwAt);
+        applyMeltdownInput(this.state, roleId, input.moveX, input.moveZ, input.throwAt, now);
       }
     }
 
-    const positions = {} as Record<SeatRoleId, [number, number, boolean]>;
-    for (const roleId of [...FACTION_IDS, "GAMESTAT"] as SeatRoleId[]) {
-      const p = m.players[roleId];
-      if (!p.eliminated) {
-        p.x = Math.max(
-          COURT_BOUNDS.MIN_X + 1,
-          Math.min(COURT_BOUNDS.MAX_X - 1, p.x + p.vx * dt),
-        );
-        p.z = Math.max(
-          COURT_BOUNDS.MIN_Z + 1,
-          Math.min(COURT_BOUNDS.MAX_Z - 1, p.z + p.vz * dt),
-        );
-      }
-      positions[roleId] = [
-        Number(p.x.toFixed(2)),
-        Number(p.z.toFixed(2)),
-        p.eliminated,
-      ];
-    }
-
-    const remainingBalls: typeof m.balls = [];
-    for (const b of m.balls) {
-      b.vy -= 9.81 * dt;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.z += b.vz * dt;
-      if (b.y <= 0.05) continue;
-
-      let hit = false;
-      for (const roleId of [...FACTION_IDS, "GAMESTAT"] as SeatRoleId[]) {
-        if (roleId === b.ownerRoleId) continue;
-        const p = m.players[roleId];
-        if (p.eliminated) continue;
-        if (Math.hypot(b.x - p.x, b.z - p.z) <= 0.72) {
-          p.hitsTaken += 1;
-          if (p.hitsTaken >= 3) p.eliminated = true;
-          hit = true;
-          break;
-        }
-      }
-      if (!hit) remainingBalls.push(b);
-    }
-    m.balls = remainingBalls;
-
-    m.deLintDistance = computeDeLintDistance(this.state, now);
-
+    const finished = stepMeltdown(this.state, now, SOLO_PHASE_DURATIONS.MELTDOWN_TICK / 1000);
     this.emit({
       type: "MELTDOWN_TICK",
-      positions,
+      positions: getMeltdownPositions(this.state),
       balls: m.balls,
       deLintDistance: m.deLintDistance,
     });
-
-    const activeFactions = FACTION_IDS.filter(
-      (fid) => !m.players[fid].eliminated,
-    );
-    if (now >= m.endsAt || activeFactions.length <= 1 || m.deLintDistance <= 0) {
-      this.finishMatch(false);
-    }
+    if (finished) this.finishMatch();
   }
 
-  private finishMatch(forcedFacultyShutdown: boolean): void {
+  private finishMatch(): void {
     this.clearTimers();
-    const { endingId, winnerFactionId } = evaluateMatchEnding(
-      this.state,
-      forcedFacultyShutdown,
-    );
+    const { endingId, winnerFactionId } = evaluateMatchEnding(this.state);
     this.state.phase = "POST_MATCH";
     this.state.phaseEndsAt = 0;
 
@@ -512,6 +425,7 @@ export class LocalRoom implements MatchTransport {
       type: "MATCH_ENDED",
       endingId,
       winnerFactionId,
+      finalScores: this.state.finalScores,
     });
     this.emitSnapshot();
   }
@@ -531,7 +445,7 @@ export class LocalRoom implements MatchTransport {
             senderRole: role,
             recipientRole: msg.targetId ?? ("ALL" as const),
             text: isScrambled
-              ? "HOTLINE STATIC: [SIGNAL SCRAMBLED]"
+              ? "[SCRAMBLED]"
               : msg.text.trim().slice(0, 200),
             scrambled: isScrambled,
           };
@@ -622,7 +536,12 @@ export class LocalRoom implements MatchTransport {
       case "FILE_DISPUTE":
         if (role === "GAMESTAT") return;
         if (this.state.phase === "DIPLOMACY" || this.state.phase === "AUDIT") {
-          this.enterDispute(msg.cardId, role, msg.referenceLobId);
+          const claim = claimDisputeFiling(this.state, role, msg.cardId, msg.referenceLobId);
+          if (!claim.ok) {
+            this.emit({ type: "ERROR", code: claim.reason ?? "NO_GROUNDS", message: "" });
+            return;
+          }
+          this.enterDispute(msg.cardId, role, claim.option?.referenceLobId);
         }
         return;
 
@@ -649,7 +568,7 @@ export class LocalRoom implements MatchTransport {
 
       case "MELTDOWN_INPUT":
         if (this.state.phase === "MELTDOWN") {
-          this.applyMeltdownInput(role, msg.moveX, msg.moveZ, msg.throwAt);
+          applyMeltdownInput(this.state, role, msg.moveX, msg.moveZ, msg.throwAt, Date.now());
         }
         return;
 

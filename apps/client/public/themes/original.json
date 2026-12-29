@@ -19,7 +19,13 @@
       "fn_megatonnage": "² One standard worn-out practice ball represents a 5-megaton strategic payload unless ruled a soggy dud by the Umpire.",
       "fn_spasex": "³ FULL ESCALATION: Occurs when diplomacy collapses, per-turn throw caps are suspended, and varsity players lose all composure.",
       "fn_promo": "¹⁴ Check out more stylized strategy and physics games on our studio page."
-    }
+    },
+    "fromTheSource": [
+      "An original setting: bored varsity players, dead tennis balls and a very serious rulebook."
+    ],
+    "houseRules": [
+      "All of it. Every kid, faction, rule and argument here is made up for this game."
+    ]
   },
   "terminology": {
     "matchName": "Varsity Fallout",
@@ -36,22 +42,26 @@
       "major_city": {
         "label": "Varsity Parka",
         "code": "METRO",
-        "description": "Sprawling capital jacket. Huge target, massive strategic penalty if lost."
+        "description": "Sprawling capital jacket. Huge target, massive strategic penalty if lost.",
+        "prop": "parka"
       },
       "minor_city": {
         "label": "Wool Cap",
         "code": "TOWN",
-        "description": "Small regional town. Prone to rolling in heavy crosswinds."
+        "description": "Small regional town. Prone to rolling in heavy crosswinds.",
+        "prop": "beanie"
       },
       "silo": {
         "label": "Court Shoe",
         "code": "SILO",
-        "description": "Armored missile sneaker. Needs a clean strike to knock out."
+        "description": "Armored missile sneaker. Needs a clean strike to knock out.",
+        "prop": "shoe"
       },
       "infra": {
         "label": "Gear Bag",
         "code": "GRID",
-        "description": "Logistics & power duffel. Leaves lingering fallout if ruptured."
+        "description": "Logistics & power duffel. Leaves lingering fallout if ruptured.",
+        "prop": "duffel"
       }
     }
   },
@@ -73,12 +83,6 @@
         "secondary": "#1e3a8a",
         "accent": "#dbeafe",
         "skin": "#e8be9e"
-      },
-      "avatarProps": {
-        "hat": "none",
-        "hair": "neat_part",
-        "jacket": "varsity_navy",
-        "accessory": "clipboard"
       },
       "perk": {
         "id": "bilateral_ceasefire",
@@ -138,7 +142,41 @@
         "defeat": [
           "Total strategic collapse and now my shoes are soaked."
         ]
-      }
+      },
+      "appearance": {
+        "build": "average",
+        "height": 0.96,
+        "skin": "#e8be9e",
+        "top": "#2563eb",
+        "trim": "#facc15",
+        "pants": "#334155",
+        "hair": "part",
+        "hairColor": "#1f1a17",
+        "eyebrows": true,
+        "glasses": false,
+        "headgear": "none",
+        "headgearColor": "#334155",
+        "prop": "clipboard"
+      },
+      "companion": {
+        "name": "Gabe",
+        "appearance": {
+          "build": "average",
+          "height": 1.1,
+          "skin": "#a56a43",
+          "top": "#2563eb",
+          "trim": "#facc15",
+          "pants": "#334155",
+          "hair": "buzz",
+          "hairColor": "#2b211b",
+          "eyebrows": true,
+          "glasses": false,
+          "headgear": "none",
+          "headgearColor": "#334155",
+          "prop": "racquet"
+        }
+      },
+      "launcher": "companion"
     },
     "faction_02": {
       "id": "faction_02",
@@ -156,12 +194,6 @@
         "secondary": "#7f1d1d",
         "accent": "#fee2e2",
         "skin": "#f1c7a7"
-      },
-      "avatarProps": {
-        "hat": "none",
-        "hair": "crew_cut",
-        "jacket": "track_crimson",
-        "accessory": "racquet_heavy"
       },
       "perk": {
         "id": "dead_hand_retaliation",
@@ -220,7 +252,41 @@
         "defeat": [
           "Rigged wind and soggy practice balls. Rematch tomorrow."
         ]
-      }
+      },
+      "appearance": {
+        "build": "average",
+        "height": 1.1,
+        "skin": "#f1c7a7",
+        "top": "#dc2626",
+        "trim": "#fee2e2",
+        "pants": "#334155",
+        "hair": "bob",
+        "hairColor": "#7c2d12",
+        "eyebrows": true,
+        "glasses": false,
+        "headgear": "none",
+        "headgearColor": "#334155",
+        "prop": "racquet"
+      },
+      "companion": {
+        "name": "Sasha",
+        "appearance": {
+          "build": "stocky",
+          "height": 1.0,
+          "skin": "#f3cdb0",
+          "top": "#dc2626",
+          "trim": "#fee2e2",
+          "pants": "#334155",
+          "hair": "short",
+          "hairColor": "#e7c27d",
+          "eyebrows": true,
+          "glasses": false,
+          "headgear": "none",
+          "headgearColor": "#334155",
+          "prop": "none"
+        }
+      },
+      "launcher": "leader"
     },
     "faction_03": {
       "id": "faction_03",
@@ -238,12 +304,6 @@
         "secondary": "#78350f",
         "accent": "#fef3c7",
         "skin": "#ecc39d"
-      },
-      "avatarProps": {
-        "hat": "oversized_beanie_duo",
-        "hair": "hidden",
-        "jacket": "puffer_ochre",
-        "accessory": "twin_buckets"
       },
       "perk": {
         "id": "quiet_second_strike",
@@ -301,7 +361,41 @@
         "defeat": [
           "Variance noted. Adjusting tables for next Founder's Day."
         ]
-      }
+      },
+      "appearance": {
+        "build": "average",
+        "height": 0.95,
+        "skin": "#ecc39d",
+        "top": "#d97706",
+        "trim": "#fef3c7",
+        "pants": "#334155",
+        "hair": "short",
+        "hairColor": "#2b211b",
+        "eyebrows": true,
+        "glasses": false,
+        "headgear": "beanie",
+        "headgearColor": "#f59e0b",
+        "prop": "racquet"
+      },
+      "companion": {
+        "name": "Twin B",
+        "appearance": {
+          "build": "average",
+          "height": 0.95,
+          "skin": "#ecc39d",
+          "top": "#d97706",
+          "trim": "#fef3c7",
+          "pants": "#334155",
+          "hair": "short",
+          "hairColor": "#2b211b",
+          "eyebrows": true,
+          "glasses": false,
+          "headgear": "beanie",
+          "headgearColor": "#b45309",
+          "prop": "none"
+        }
+      },
+      "launcher": "leader"
     },
     "faction_04": {
       "id": "faction_04",
@@ -318,16 +412,10 @@
         "accent": "#d1fae5",
         "skin": "#c68b59"
       },
-      "avatarProps": {
-        "hat": "none",
-        "hair": "messy_curls",
-        "jacket": "windbreaker_emerald",
-        "accessory": "crooked_glasses_rulebook"
-      },
       "perk": {
         "id": "appeal_to_god",
         "name": "Formal Injunction",
-        "description": "Twice per match, freeze damage calculation to force an immediate Dispute over hit validity."
+        "description": "Twice per match, gain an extra objection to file. Your vote counts double this round."
       },
       "neurosis": {
         "id": "map_territory_blindness",
@@ -380,7 +468,24 @@
         "defeat": [
           "I'm appealing the final tally to the student council!"
         ]
-      }
+      },
+      "appearance": {
+        "build": "average",
+        "height": 1.0,
+        "skin": "#c68b59",
+        "top": "#059669",
+        "trim": "#d1fae5",
+        "pants": "#334155",
+        "hair": "curls",
+        "hairColor": "#1c1917",
+        "eyebrows": true,
+        "glasses": true,
+        "headgear": "none",
+        "headgearColor": "#334155",
+        "prop": "binder"
+      },
+      "companion": null,
+      "launcher": "leader"
     },
     "faction_05": {
       "id": "faction_05",
@@ -397,16 +502,10 @@
         "accent": "#ede9fe",
         "skin": "#e3b896"
       },
-      "avatarProps": {
-        "hat": "knit_watchcap",
-        "hair": "shaggy",
-        "jacket": "hoodie_slate",
-        "accessory": "rossignol_racquet"
-      },
       "perk": {
         "id": "spoiler_utility",
         "name": "Chaos Dividend",
-        "description": "+25% bonus score whenever ATLANT and STEPPE bomb each other or break a truce. Unlocks Rogue Airbursts."
+        "description": "Gain bonus score whenever ATLANT and STEPPE bomb each other or break a truce. Unlocks Rogue Airbursts."
       },
       "neurosis": {
         "id": "the_taboo_shot",
@@ -459,7 +558,24 @@
         "defeat": [
           "Lost on points, undefeated in psychological warfare."
         ]
-      }
+      },
+      "appearance": {
+        "build": "average",
+        "height": 1.0,
+        "skin": "#f0cba9",
+        "top": "#7c3aed",
+        "trim": "#ede9fe",
+        "pants": "#334155",
+        "hair": "shaggy",
+        "hairColor": "#c08a4a",
+        "eyebrows": true,
+        "glasses": false,
+        "headgear": "beanie",
+        "headgearColor": "#4c1d95",
+        "prop": "racquet"
+      },
+      "companion": null,
+      "launcher": "leader"
     },
     "faction_06": {
       "id": "faction_06",
@@ -475,12 +591,6 @@
         "secondary": "#164e63",
         "accent": "#cffafe",
         "skin": "#efc4a0"
-      },
-      "avatarProps": {
-        "hat": "none",
-        "hair": "fluffy_side",
-        "jacket": "fleece_teal",
-        "accessory": "crossed_arms"
       },
       "perk": {
         "id": "dorm_grudge",
@@ -538,7 +648,24 @@
         "defeat": [
           "I'll remember every single vote at lunch tomorrow."
         ]
-      }
+      },
+      "appearance": {
+        "build": "average",
+        "height": 1.0,
+        "skin": "#efc4a0",
+        "top": "#0891b2",
+        "trim": "#cffafe",
+        "pants": "#334155",
+        "hair": "curls",
+        "hairColor": "#a16207",
+        "eyebrows": true,
+        "glasses": false,
+        "headgear": "none",
+        "headgearColor": "#334155",
+        "prop": "racquet"
+      },
+      "companion": null,
+      "launcher": "leader"
     }
   },
   "sideline": {
@@ -550,10 +677,6 @@
         "primary": "#16a34a",
         "accent": "#dcfce7",
         "skin": "#f2cba9"
-      },
-      "avatarProps": {
-        "hat": "propeller_beanie",
-        "accessory": "umbrella_and_crt"
       },
       "barks": {
         "round_open": [
@@ -574,6 +697,21 @@
         "meltdown_panic": [
           "THE MATH IS DEAD! PROTECT THE COMPUTER! WATCH THE MONITOR!"
         ]
+      },
+      "appearance": {
+        "build": "slight",
+        "height": 0.92,
+        "skin": "#f2cba9",
+        "top": "#4b5563",
+        "trim": "#dcfce7",
+        "pants": "#334155",
+        "hair": "curls",
+        "hairColor": "#7a5230",
+        "eyebrows": true,
+        "glasses": true,
+        "headgear": "propeller_beanie",
+        "headgearColor": "#ef4444",
+        "prop": "none"
       }
     },
     "tutorialGuide": {
@@ -584,10 +722,6 @@
         "primary": "#475569",
         "accent": "#f8fafc",
         "skin": "#e8be9e"
-      },
-      "avatarProps": {
-        "hat": "yachting_cap",
-        "accessory": "pencil_and_clipboard"
       },
       "tutorialSteps": [
         {
@@ -627,10 +761,6 @@
       "id": "brent_cole",
       "name": "Brent Cole",
       "title": "Bleacher Radio",
-      "avatarProps": {
-        "hat": "radio_headset",
-        "accessory": "towel_mic"
-      },
       "playByPlay": {
         "airball": [
           "Ooh, caught a nasty gust and sailed straight into the chain-link fence!"
@@ -664,7 +794,69 @@
           "THAT'S ENOUGH! STEP AWAY FROM THAT COMPUTER AND LINE UP FOR COURT SPRINTS!"
         ]
       }
-    }
+    },
+    "spectators": [
+      {
+        "id": "mick",
+        "name": "Mick Sullivan",
+        "temperament": "furious",
+        "appearance": {
+          "build": "average",
+          "height": 1.1,
+          "skin": "#eec3a2",
+          "top": "#475569",
+          "trim": "#f8fafc",
+          "pants": "#334155",
+          "hair": "buzz",
+          "hairColor": "#7c2d12",
+          "eyebrows": true,
+          "glasses": false,
+          "headgear": "none",
+          "headgearColor": "#334155",
+          "prop": "clipboard"
+        }
+      },
+      {
+        "id": "brent",
+        "name": "Brent Cole",
+        "temperament": "commentating",
+        "appearance": {
+          "build": "average",
+          "height": 1.1,
+          "skin": "#eec3a2",
+          "top": "#1e3a8a",
+          "trim": "#fde68a",
+          "pants": "#334155",
+          "hair": "part",
+          "hairColor": "#e7c27d",
+          "eyebrows": true,
+          "glasses": false,
+          "headgear": "headset",
+          "headgearColor": "#334155",
+          "prop": "microphone"
+        }
+      },
+      {
+        "id": "extra",
+        "name": "Nadia Frost",
+        "temperament": "absorbed",
+        "appearance": {
+          "build": "average",
+          "height": 1.0,
+          "skin": "#8d5a3b",
+          "top": "#831843",
+          "trim": "#fbcfe8",
+          "pants": "#334155",
+          "hair": "bob",
+          "hairColor": "#111827",
+          "eyebrows": true,
+          "glasses": false,
+          "headgear": "none",
+          "headgearColor": "#334155",
+          "prop": "cup"
+        }
+      }
+    ]
   },
   "disputes": [
     {
@@ -674,12 +866,12 @@
       "flavor": "Wet flakes are piling onto the painted asphalt. Half the players demand a thermal penalty while the Rules Captain turns bright red.",
       "rulingA": {
         "label": "Strict Rule: Sleet Hits Asphalt, Not Cities",
-        "effectSummary": "No weather damage change. Requester gains +15% Tension.",
+        "effectSummary": "No change. Whoever filed gains +15% Tension.",
         "verdictText": "Kip upholds the strict rule—sleet stays strictly non-nuclear."
       },
       "rulingB": {
         "label": "Count Sleet as Nuclear Winter",
-        "effectSummary": "Thermal damage halved next round; fallout lasts +1 round; +20% Global Tension.",
+        "effectSummary": "All damage halved for the next two salvos and fallout lingers; +12% Global Tension.",
         "verdictText": "The board bleeds into reality! Everyone groans as Kip rewrites the damage curve."
       },
       "pemulisComment": "If real sleet counts as winter, stepping on a hat means a giant crushed a capital!"
@@ -691,12 +883,12 @@
       "flavor": "The ball clipped the rubber sole two inches from the laces and nudged the shoe sideways. Arguments erupt immediately.",
       "rulingA": {
         "label": "Rule Direct Hit (100%)",
-        "effectSummary": "Full damage applied. Defender gains +20% Tension.",
+        "effectSummary": "Upgraded to full damage. The defender gains +10% Tension.",
         "verdictText": "Contact is contact—Kip enters a full direct strike."
       },
       "rulingB": {
         "label": "Downgrade to Indirect Fallout (40%)",
-        "effectSummary": "Reduced damage. Attacker gains +20% Tension.",
+        "effectSummary": "Damage cut to 40%. The attacker gains +10% Tension.",
         "verdictText": "Downgraded to a perimeter graze! The attacker slams a racquet in protest."
       },
       "pemulisComment": "We're eyeballing a fuzzy ball against a size-ten sneaker—pick a call!"
@@ -708,12 +900,12 @@
       "flavor": "A low heave bounced right off a player's shoulder. The thrower insists wearing team colors makes it sovereign territory.",
       "rulingA": {
         "label": "Player Immunity (Fine 5 Balls)",
-        "effectSummary": "Players aren't targets. Attacker forfeits 5 balls.",
+        "effectSummary": "The attacker forfeits 5 balls.",
         "verdictText": "Strict immunity upheld! Attacker dumps five balls into the Umpire's basket."
       },
       "rulingB": {
         "label": "Jacket Counts (+25% Global Tension)",
-        "effectSummary": "Hit stands! Massive Tension spike—Meltdown imminent.",
+        "effectSummary": "No fine, and +25% Global Tension.",
         "verdictText": "Dangerous precedent set! Players start backing away from each other's baselines."
       },
       "pemulisComment": "You just legalized dodgeball inside a strategy game!"
@@ -725,12 +917,12 @@
       "flavor": "A sudden gust rolled an unweighted wool cap half a meter off its chalk X just before impact.",
       "rulingA": {
         "label": "Play the Cap Where It Lies",
-        "effectSummary": "Target stays shifted; incoming lob misses.",
+        "effectSummary": "The hit on the drifted target is struck from the record.",
         "verdictText": "Wind drift stands! The defender grins while the attacker fumes."
       },
       "rulingB": {
         "label": "Reset to Chalk X + Free Re-Lob",
-        "effectSummary": "Cap pinned down; attacker refunded 1 ball.",
+        "effectSummary": "The hit stands and the attacker gets 2 balls back.",
         "verdictText": "Cap anchored with a water bottle—mulligan granted."
       },
       "pemulisComment": "Put a pebble inside your hat next time!"
@@ -742,12 +934,12 @@
       "flavor": "A player lunged two feet past the baseline for extra heave distance and got called out instantly.",
       "rulingA": {
         "label": "Strict Foot-Fault (Void Strike)",
-        "effectSummary": "Strike cancelled; ball forfeited.",
+        "effectSummary": "The whole lob is voided and the attacker loses 1 ball.",
         "verdictText": "Whistle blown—strike erased and ball confiscated."
       },
       "rulingB": {
         "label": "Warning Only",
-        "effectSummary": "Strike stands. Victim gains +10% Tension.",
+        "effectSummary": "The lob stands. Whoever filed gains +10% Tension.",
         "verdictText": "Warning logged—though everyone starts creeping over the chalk."
       },
       "pemulisComment": "Keep your heels behind the white line!"
@@ -759,12 +951,12 @@
       "flavor": "A dead, soaked practice ball landed with a pathetic thud and didn't bounce. Dud warhead or dirty ground-burst?",
       "rulingA": {
         "label": "Declare Dud (0 Damage)",
-        "effectSummary": "Zero damage; ball wasted.",
+        "effectSummary": "The whole lob is voided.",
         "verdictText": "Confirmed dud—the wet ball rolls lazily into the net."
       },
       "rulingB": {
         "label": "Reclassify as Ground-Burst Fallout",
-        "effectSummary": "-25% radius, double lingering fallout next round.",
+        "effectSummary": "The hit stands and leaves 2 more rounds of fallout.",
         "verdictText": "Dirty ground-burst logged on the CRT!"
       },
       "pemulisComment": "Half those balls sat in a puddle all week—buyer beware."
@@ -776,12 +968,12 @@
       "flavor": "Someone tossed a sneaky warhead while Kip still had the Truce Cap on. Slip of the wrist or betrayal?",
       "rulingA": {
         "label": "Uphold Truce (4-Ball Fine)",
-        "effectSummary": "Truce holds; offender pays 4 balls.",
+        "effectSummary": "The truce holds. The offender pays 4 balls.",
         "verdictText": "Truce upheld! Offender surrenders four balls under protest."
       },
       "rulingB": {
         "label": "Truce Shatters (+4 Launch Caps)",
-        "effectSummary": "Peace ends immediately; all Launch Caps increase by +4.",
+        "effectSummary": "All truces end, every launch cap rises by 4 and Global Tension rises 15%.",
         "verdictText": "Kip yanks off the Truce Cap—full escalation across all four courts!"
       },
       "pemulisComment": "Respect the Truce Cap or we're all running laps!"
@@ -793,12 +985,12 @@
       "flavor": "Balancing his umbrella with one elbow, Kip accidentally hit an extra zero on the Vectra keypad. Reboot or let the glitch stand?",
       "rulingA": {
         "label": "Reboot & Recalibrate",
-        "effectSummary": "Clean math restored; -10% Global Tension.",
+        "effectSummary": "-10% Global Tension.",
         "verdictText": "Kip hits CLEAR and calms the whole complex down."
       },
       "rulingB": {
         "label": "Let the Typo Stand (Random 2x Yield!)",
-        "effectSummary": "One random strike deals DOUBLE damage; +15% Global Tension.",
+        "effectSummary": "The next salvo does DOUBLE damage; +10% Global Tension.",
         "verdictText": "Umpire's readout is final—brace for a 10-MT freak blast!"
       },
       "pemulisComment": "Never trust a spreadsheet typed with mittens on."
@@ -830,7 +1022,7 @@
       "id": "hazard_faculty_footsteps",
       "title": "Dean's Keys by the Gate",
       "announcement": "Shhh! Dean Mercer is patrolling the clubhouse path!",
-      "effectSummary": "Body shots and loud Disputes risk an immediate Faculty Shutdown.",
+      "effectSummary": "Body shots and loud arguments count double with Dean Mercer. Three marks and the strategy game is over.",
       "troeltschComment": "Everybody suddenly pretending to practice polite forehands..."
     },
     {
@@ -892,7 +1084,93 @@
     "faculty_shutdown": {
       "title": "SHUT DOWN BY THE DEAN",
       "subtitle": "Dean Mercer Reached the Gate",
-      "epilogue": "One whistle ends Varsity Fallout. Nobody wins the trophy today—everyone wins baseline sprints in wet socks."
+      "epilogue": "One whistle ends Varsity Fallout. The standings count as they stood, and everyone gets baseline sprints in wet socks."
     }
+  },
+  "ui": {
+    "impact_direct": "DIRECT! -{n}",
+    "impact_graze": "GRAZE? -{n}",
+    "impact_fallout": "FALLOUT -{n}",
+    "impact_body_shot": "BODY SHOT!!",
+    "phase_briefing": "Briefing",
+    "phase_diplomacy": "Diplomacy",
+    "phase_lob_input": "Aim",
+    "phase_simulation_playback": "Incoming",
+    "phase_dispute": "Dispute",
+    "phase_audit": "Audit",
+    "phase_meltdown": "Meltdown",
+    "score_label": "RATIO",
+    "score_help": "Damage dealt against damage taken. 100 is break-even; the highest ratio wins.",
+    "launch_now": "Launch salvo",
+    "next_phase": "Next phase",
+    "queue_lob": "Queue lob",
+    "clear_lobs": "Clear",
+    "yield_label": "Yield {n}%",
+    "yield_help": "Warheads do less early on and more late, so nobody is wiped out in round 1.",
+    "faculty_label": "Dean",
+    "faculty_help": "Body shots and loud arguments get noticed. Three marks and the match turns into a brawl.",
+    "hazard_label": "Hazard",
+    "nuclear_winter_label": "Nuclear winter",
+    "wind_hint": "Your arc is drawn without wind. The arrow shows which way it will push.",
+    "wind_solved_hint": "Rival marked: your arc includes the wind.",
+    "foot_fault_warning": "Over the line: anyone you hit can have this lob voided.",
+    "lob_hint": "Click a target to aim.",
+    "diplomacy_hint": "Trade balls, make deals, use your perk or file a dispute.",
+    "wait_hint": "Watch the skies.",
+    "spectating": "Spectating",
+    "meltdown_hint": "Move with WASD or arrows. Click to throw. Three hits and you're out.",
+    "wire_title": "Diplomacy wire",
+    "wire_empty": "No messages yet.",
+    "wire_scrambled": "(static on the line)",
+    "chat_placeholder": "Whisper or bluff...",
+    "trade_title": "Send balls",
+    "trade_hint": "3 or more buys a round of peace and their vote in your next dispute.",
+    "trade_button": "Send",
+    "pill_truce": "Truce: {x}",
+    "pill_rival": "Rival: {x}",
+    "pill_bunker": "Bunker",
+    "pill_neutral": "Neutral",
+    "pill_favor": "Owes {x}",
+    "file_dispute": "File dispute",
+    "picker_title": "What are you objecting to?",
+    "picker_filings": "{n} left this match",
+    "picker_empty": "Nothing to object to. Somebody has to wrong you first.",
+    "picker_no_filings": "You have used up all your objections.",
+    "picker_against": "Against {x}: {n} damage at stake",
+    "picker_weather": "About conditions on court",
+    "dispute_header": "Filed by {x}",
+    "dispute_vote_prompt": "Cast your vote",
+    "dispute_final_prompt": "Your ruling is final",
+    "dispute_you_filed": "Your complaint. You want this one.",
+    "dispute_you_accused": "Your lob is on trial. You want this one.",
+    "dispute_ruled": "{x}",
+    "error_no_filings": "No objections left.",
+    "error_no_grounds": "You have no grounds for that.",
+    "recap_title": "Round {n}: who hit whom",
+    "recap_empty": "Not one lob landed.",
+    "recap_hit": "{x} hit {y} for {n}",
+    "recap_destroyed": "{n} destroyed",
+    "recap_body_shot": "body shot",
+    "recap_your_lobs": "Your lobs: {n} of {m} on target",
+    "standings_title": "Final standings",
+    "awards_title": "Footnote awards",
+    "winner_label": "Winner",
+    "board_footnotes_title": "Footnotes",
+    "board_sources_title": "About this setting",
+    "board_invented_title": "House rules we made up",
+    "default_room_code": "GYM1",
+    "award_body_shot_title": "Apparatus Hazard",
+    "award_body_shot_text": "Pegged another player on purpose. Times: {n}.",
+    "award_tilt_title": "Baseline Boil-Over",
+    "award_quiet_title": "Cold Trigonometry",
+    "award_quiet_text": "Won without sending a single message.",
+    "award_hoarder_title": "Unused Deterrent",
+    "award_hoarder_text": "Finished with {n} balls never thrown.",
+    "award_lawyer_text": "Stopped the game to argue about the rules. Times: {n}.",
+    "share_snow_map": "Snow {n}% (map only)",
+    "award_lawyer_title": "Full Sullivan",
+    "award_tilt_text": "Ended the match at {n}% Court Tension, in the snow.",
+    "share_snow_ruled": "Snow Ruled Total Whiteout",
+    "share_meltdown": "Simulation Collapsed"
   }
 }

@@ -134,6 +134,146 @@ export const ENDING_IDS = [
 ] as const;
 export type EndingId = (typeof ENDING_IDS)[number];
 
+export const BUILD_IDS = ["slight", "average", "stocky", "muscular"] as const;
+export const HAIR_IDS = ["buzz", "short", "part", "shaggy", "curls", "cowlicks", "bob"] as const;
+export const HEADGEAR_IDS = [
+  "none",
+  "beanie",
+  "propeller_beanie",
+  "yachting_cap",
+  "headset",
+] as const;
+export const PROP_IDS = ["none", "racquet", "clipboard", "binder", "microphone", "cup"] as const;
+export const TARGET_PROP_IDS = [
+  "tshirt",
+  "towel",
+  "socks",
+  "shoe",
+  "parka",
+  "beanie",
+  "duffel",
+] as const;
+export const TEMPERAMENT_IDS = ["absorbed", "furious", "commentating", "relaxed"] as const;
+
+/** Every themed interface string. `{x}` placeholders are filled in by the client. */
+export const UI_KEYS = [
+  "award_body_shot_text",
+  "award_body_shot_title",
+  "award_hoarder_text",
+  "award_hoarder_title",
+  "award_lawyer_text",
+  "award_lawyer_title",
+  "award_quiet_text",
+  "award_quiet_title",
+  "award_tilt_text",
+  "award_tilt_title",
+  "share_meltdown",
+  "share_snow_map",
+  "share_snow_ruled",
+  "impact_direct",
+  "impact_graze",
+  "impact_fallout",
+  "impact_body_shot",
+  "phase_briefing",
+  "phase_diplomacy",
+  "phase_lob_input",
+  "phase_simulation_playback",
+  "phase_dispute",
+  "phase_audit",
+  "phase_meltdown",
+  "score_label",
+  "score_help",
+  "launch_now",
+  "next_phase",
+  "queue_lob",
+  "clear_lobs",
+  "yield_label",
+  "yield_help",
+  "faculty_label",
+  "faculty_help",
+  "hazard_label",
+  "nuclear_winter_label",
+  "wind_hint",
+  "wind_solved_hint",
+  "foot_fault_warning",
+  "lob_hint",
+  "diplomacy_hint",
+  "wait_hint",
+  "spectating",
+  "meltdown_hint",
+  "wire_title",
+  "wire_empty",
+  "wire_scrambled",
+  "chat_placeholder",
+  "trade_title",
+  "trade_hint",
+  "trade_button",
+  "pill_truce",
+  "pill_rival",
+  "pill_bunker",
+  "pill_neutral",
+  "pill_favor",
+  "file_dispute",
+  "picker_title",
+  "picker_filings",
+  "picker_empty",
+  "picker_no_filings",
+  "picker_against",
+  "picker_weather",
+  "dispute_header",
+  "dispute_vote_prompt",
+  "dispute_final_prompt",
+  "dispute_you_filed",
+  "dispute_you_accused",
+  "dispute_ruled",
+  "error_no_filings",
+  "error_no_grounds",
+  "recap_title",
+  "recap_empty",
+  "recap_hit",
+  "recap_destroyed",
+  "recap_body_shot",
+  "recap_your_lobs",
+  "standings_title",
+  "awards_title",
+  "winner_label",
+  "board_footnotes_title",
+  "board_sources_title",
+  "board_invented_title",
+  "default_room_code",
+] as const;
+export type UiKey = (typeof UI_KEYS)[number];
+
+/** Everything the 3D client needs to draw one kid. */
+export interface CharacterAppearance {
+  readonly build: (typeof BUILD_IDS)[number];
+  /** Relative to an average player; 0.7 to 1.3. */
+  readonly height: number;
+  readonly skin: string;
+  readonly top: string;
+  readonly trim: string;
+  readonly pants: string;
+  readonly hair: (typeof HAIR_IDS)[number];
+  readonly hairColor: string;
+  readonly eyebrows: boolean;
+  readonly glasses: boolean;
+  readonly headgear: (typeof HEADGEAR_IDS)[number];
+  readonly headgearColor: string;
+  readonly prop: (typeof PROP_IDS)[number];
+}
+
+export interface CompanionTheme {
+  readonly name: string;
+  readonly appearance: CharacterAppearance;
+}
+
+export interface SpectatorTheme {
+  readonly id: string;
+  readonly name: string;
+  readonly temperament: (typeof TEMPERAMENT_IDS)[number];
+  readonly appearance: CharacterAppearance;
+}
+
 export interface PromoLink {
   readonly label: string;
   readonly url: string;
@@ -152,12 +292,16 @@ export interface ThemeMeta {
   readonly disclaimer: string;
   readonly promoBoardTitle: string;
   readonly promoLinks: readonly PromoLink[];
+  /** What comes from the source material, and what this game made up. */
+  readonly fromTheSource: readonly string[];
+  readonly houseRules: readonly string[];
   readonly footnotes: FootnotesMap;
 }
 
 export interface TargetTypeTheme {
   readonly label: string;
   readonly code: string;
+  readonly prop: (typeof TARGET_PROP_IDS)[number];
   readonly description: string;
 }
 
@@ -182,13 +326,6 @@ export interface FactionPalette {
   readonly skin: string;
 }
 
-export interface FactionAvatarProps {
-  readonly hat: string;
-  readonly hair: string;
-  readonly jacket: string;
-  readonly accessory: string;
-}
-
 export interface FactionFeature<TId extends string> {
   readonly id: TId;
   readonly name: string;
@@ -205,7 +342,11 @@ export interface FactionTheme {
   readonly turnLaunchCap: number;
   readonly archetype: string;
   readonly palette: FactionPalette;
-  readonly avatarProps: FactionAvatarProps;
+  readonly appearance: CharacterAppearance;
+  /** A teammate who stands with the leader. */
+  readonly companion: CompanionTheme | null;
+  /** Which of the two swings the racquet. */
+  readonly launcher: "leader" | "companion";
   readonly perk: FactionFeature<PerkId>;
   readonly neurosis: FactionFeature<NeurosisId>;
   readonly barks: Record<FactionBarkEvent, readonly string[]>;
@@ -217,17 +358,12 @@ export interface SidelinePalette {
   readonly skin: string;
 }
 
-export interface SidelineAvatarProps {
-  readonly hat: string;
-  readonly accessory: string;
-}
-
 export interface GamestatTheme {
   readonly id: string;
   readonly name: string;
   readonly title: string;
   readonly palette: SidelinePalette;
-  readonly avatarProps: SidelineAvatarProps;
+  readonly appearance: CharacterAppearance;
   readonly barks: Record<GamestatBarkEvent, readonly string[]>;
 }
 
@@ -242,7 +378,6 @@ export interface TutorialGuideTheme {
   readonly name: string;
   readonly title: string;
   readonly palette: SidelinePalette;
-  readonly avatarProps: SidelineAvatarProps;
   readonly tutorialSteps: readonly TutorialStepTheme[];
   readonly interjections: Record<TutorialInterjectionEvent, readonly string[]>;
 }
@@ -251,7 +386,6 @@ export interface CommentatorTheme {
   readonly id: string;
   readonly name: string;
   readonly title: string;
-  readonly avatarProps: SidelineAvatarProps;
   readonly playByPlay: Record<CommentatorEvent, readonly string[]>;
 }
 
@@ -267,6 +401,7 @@ export interface SidelineCastTheme {
   readonly tutorialGuide: TutorialGuideTheme;
   readonly commentator: CommentatorTheme;
   readonly facultyThreat: FacultyThreatTheme;
+  readonly spectators: readonly SpectatorTheme[];
 }
 
 export interface DisputeRulingTheme {
@@ -309,6 +444,7 @@ export interface EndingTheme {
 export interface ThemeConfig {
   readonly meta: ThemeMeta;
   readonly terminology: ThemeTerminology;
+  readonly ui: Record<UiKey, string>;
   readonly factions: Record<FactionId, FactionTheme>;
   readonly sideline: SidelineCastTheme;
   readonly disputes: readonly DisputeTheme[];
@@ -370,6 +506,39 @@ function checkPositiveInt(
   const val = obj[key];
   if (typeof val !== "number" || !Number.isInteger(val) || val <= 0) {
     issues.push(`${path}.${key} must be a positive integer`);
+  }
+}
+
+function checkOneOf(
+  obj: UnknownRecord,
+  key: string,
+  allowed: readonly string[],
+  path: string,
+  issues: string[],
+): void {
+  const val = obj[key];
+  if (typeof val !== "string" || !allowed.includes(val)) {
+    issues.push(`${path}.${key} must be one of: ${allowed.join(", ")}`);
+  }
+}
+
+function checkAppearance(raw: unknown, path: string, issues: string[]): void {
+  if (!isRecord(raw)) {
+    issues.push(`${path} must be an object`);
+    return;
+  }
+  checkOneOf(raw, "build", BUILD_IDS, path, issues);
+  checkOneOf(raw, "hair", HAIR_IDS, path, issues);
+  checkOneOf(raw, "headgear", HEADGEAR_IDS, path, issues);
+  checkOneOf(raw, "prop", PROP_IDS, path, issues);
+  for (const k of ["skin", "top", "trim", "pants", "hairColor", "headgearColor"]) {
+    checkHex(raw, k, path, issues);
+  }
+  for (const k of ["eyebrows", "glasses"]) {
+    if (typeof raw[k] !== "boolean") issues.push(`${path}.${k} must be true or false`);
+  }
+  if (typeof raw.height !== "number" || raw.height < 0.7 || raw.height > 1.3) {
+    issues.push(`${path}.height must be a number from 0.7 to 1.3`);
   }
 }
 
@@ -477,6 +646,9 @@ export function validateThemeConfig(raw: unknown): ThemeConfig {
       });
     }
 
+    checkStringArray(m.fromTheSource, "meta.fromTheSource", issues);
+    checkStringArray(m.houseRules, "meta.houseRules", issues);
+
     if (!isRecord(m.footnotes)) {
       issues.push("meta.footnotes must be an object");
     } else {
@@ -519,10 +691,17 @@ export function validateThemeConfig(raw: unknown): ThemeConfig {
         } else {
           checkString(tt, "label", p, issues);
           checkString(tt, "code", p, issues);
+          checkOneOf(tt, "prop", TARGET_PROP_IDS, p, issues);
           checkString(tt, "description", p, issues);
         }
       }
     }
+  }
+
+  if (!isRecord(raw.ui)) {
+    issues.push("ui must be an object");
+  } else {
+    for (const key of UI_KEYS) checkString(raw.ui, key, "ui", issues);
   }
 
   if (!isRecord(raw.factions)) {
@@ -556,13 +735,17 @@ export function validateThemeConfig(raw: unknown): ThemeConfig {
         checkHex(f.palette, "skin", `${p}.palette`, issues);
       }
 
-      if (!isRecord(f.avatarProps)) {
-        issues.push(`${p}.avatarProps must be an object`);
-      } else {
-        checkString(f.avatarProps, "hat", `${p}.avatarProps`, issues);
-        checkString(f.avatarProps, "hair", `${p}.avatarProps`, issues);
-        checkString(f.avatarProps, "jacket", `${p}.avatarProps`, issues);
-        checkString(f.avatarProps, "accessory", `${p}.avatarProps`, issues);
+      checkAppearance(f.appearance, `${p}.appearance`, issues);
+      checkOneOf(f, "launcher", ["leader", "companion"], p, issues);
+      if (f.companion !== null) {
+        if (!isRecord(f.companion)) {
+          issues.push(`${p}.companion must be an object or null`);
+        } else {
+          checkString(f.companion, "name", `${p}.companion`, issues);
+          checkAppearance(f.companion.appearance, `${p}.companion.appearance`, issues);
+        }
+      } else if (f.launcher === "companion") {
+        issues.push(`${p}.launcher is "companion" but there is no companion`);
       }
 
       if (!isRecord(f.perk)) {
@@ -610,12 +793,7 @@ export function validateThemeConfig(raw: unknown): ThemeConfig {
         checkHex(g.palette, "accent", "sideline.gamestat.palette", issues);
         checkHex(g.palette, "skin", "sideline.gamestat.palette", issues);
       }
-      if (!isRecord(g.avatarProps)) {
-        issues.push("sideline.gamestat.avatarProps must be an object");
-      } else {
-        checkString(g.avatarProps, "hat", "sideline.gamestat.avatarProps", issues);
-        checkString(g.avatarProps, "accessory", "sideline.gamestat.avatarProps", issues);
-      }
+      checkAppearance(g.appearance, "sideline.gamestat.appearance", issues);
       checkBarkMap(g.barks, GAMESTAT_BARK_EVENTS, "sideline.gamestat.barks", issues);
     }
 
@@ -632,12 +810,6 @@ export function validateThemeConfig(raw: unknown): ThemeConfig {
         checkHex(tg.palette, "primary", "sideline.tutorialGuide.palette", issues);
         checkHex(tg.palette, "accent", "sideline.tutorialGuide.palette", issues);
         checkHex(tg.palette, "skin", "sideline.tutorialGuide.palette", issues);
-      }
-      if (!isRecord(tg.avatarProps)) {
-        issues.push("sideline.tutorialGuide.avatarProps must be an object");
-      } else {
-        checkString(tg.avatarProps, "hat", "sideline.tutorialGuide.avatarProps", issues);
-        checkString(tg.avatarProps, "accessory", "sideline.tutorialGuide.avatarProps", issues);
       }
       if (!Array.isArray(tg.tutorialSteps) || tg.tutorialSteps.length === 0) {
         issues.push("sideline.tutorialGuide.tutorialSteps must be a non-empty array");
@@ -668,12 +840,6 @@ export function validateThemeConfig(raw: unknown): ThemeConfig {
       checkString(c, "id", "sideline.commentator", issues);
       checkString(c, "name", "sideline.commentator", issues);
       checkString(c, "title", "sideline.commentator", issues);
-      if (!isRecord(c.avatarProps)) {
-        issues.push("sideline.commentator.avatarProps must be an object");
-      } else {
-        checkString(c.avatarProps, "hat", "sideline.commentator.avatarProps", issues);
-        checkString(c.avatarProps, "accessory", "sideline.commentator.avatarProps", issues);
-      }
       checkBarkMap(c.playByPlay, COMMENTATOR_EVENTS, "sideline.commentator.playByPlay", issues);
     }
 
@@ -685,6 +851,22 @@ export function validateThemeConfig(raw: unknown): ThemeConfig {
       checkString(ft, "name", "sideline.facultyThreat", issues);
       checkString(ft, "title", "sideline.facultyThreat", issues);
       checkBarkMap(ft.warnings, FACULTY_WARNING_EVENTS, "sideline.facultyThreat.warnings", issues);
+    }
+
+    if (!Array.isArray(s.spectators)) {
+      issues.push("sideline.spectators must be an array");
+    } else {
+      s.spectators.forEach((spec, idx) => {
+        const p = `sideline.spectators[${idx}]`;
+        if (!isRecord(spec)) {
+          issues.push(`${p} must be an object`);
+          return;
+        }
+        checkString(spec, "id", p, issues);
+        checkString(spec, "name", p, issues);
+        checkOneOf(spec, "temperament", TEMPERAMENT_IDS, p, issues);
+        checkAppearance(spec.appearance, `${p}.appearance`, issues);
+      });
     }
   }
 

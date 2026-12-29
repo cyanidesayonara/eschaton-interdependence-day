@@ -1,30 +1,33 @@
 // apps/server/src/EschatonRoom.ts
 
 import {
-  COURT_BOUNDS,
   FACTION_IDS,
+  type BotAttention,
   type ClientMessage,
   type FactionId,
   type MatchState,
   type SeatRoleId,
   type ServerMessage,
   activateFactionPerk,
+  applyMeltdownInput,
   castDisputeVote,
   chooseBotDiplomacyPerk,
   chooseBotDisputeVote,
   chooseBotLobs,
+  claimDisputeFiling,
   computeBotMeltdownInput,
-  computeDeLintDistance,
   createInitialMatchState,
   createSeededRng,
   evaluateMatchEnding,
   executeBallTrade,
+  getMeltdownPositions,
   initializeMeltdown,
   openDispute,
   resolveActiveDispute,
   resolveLobPhase,
   sanitizePublicState,
   startNewRound,
+  stepMeltdown,
   validateAndQueueLob,
 } from "@eschaton/shared";
 import { type Connection, Server, type WSMessage } from "partyserver";
@@ -41,7 +44,7 @@ const PHASE_DURATIONS_MS = {
   LOB_INPUT: 30_000,
   SIMULATION_PLAYBACK: 10_000,
   DISPUTE: 15_000,
-  AUDIT: 8_000,
+  AUDIT: 14_000,
   MELTDOWN: 20_000,
   MELTDOWN_TICK: 100, // 10 Hz real-time meltdown physics tick
 } as const;
@@ -260,7 +263,14 @@ export class EschatonRoom extends Server {
       case "FILE_DISPUTE":
         if (!meta?.roleId || meta.roleId === "GAMESTAT") return;
         if (state.phase !== "DIPLOMACY" && state.phase !== "AUDIT") return;
-        await this.enterDisputePhase(msg.cardId, meta.roleId, msg.referenceLobId);
+        {
+          const claim = claimDisputeFiling(state, meta.roleId, msg.cardId, msg.referenceLobId);
+          if (!claim.ok) {
+            this.sendTo(conn, { type: "ERROR", code: claim.reason ?? "NO_GROUNDS", message: "" });
+            return;
+          }
+          await this.enterDisputePhase(msg.cardId, meta.roleId, claim.option?.referenceLobId);
+        }
         return;
 
       case "CAST_DISPUTE_VOTE":
@@ -298,7 +308,7 @@ export class EschatonRoom extends Server {
 
       case "MELTDOWN_INPUT":
         if (!meta?.roleId || state.phase !== "MELTDOWN" || !state.meltdown) return;
-        this.applyMeltdownInput(meta.roleId, msg.moveX, msg.moveZ, msg.throwAt);
+        applyMeltdownInput(state, meta.roleId, msg.moveX, msg.moveZ, msg.throwAt, Date.now());
         return;
     }
   }
@@ -441,7 +451,7 @@ export class EschatonRoom extends Server {
         senderRole,
         recipientRole: msg.targetId ?? ("ALL" as const),
         text: isSuperpowerWhisper
-          ? "HOTLINE STATIC: [SIGNAL SCRAMBLED]"
+          ? "[SCRAMBLED]"
           : msg.text.trim().slice(0, 200),
         scrambled: isSuperpowerWhisper,
       };
@@ -502,7 +512,7 @@ export class EschatonRoom extends Server {
   private async beginNextRound(): Promise<void> {
     const state = this.getState();
     if (state.round >= state.maxRounds) {
-      await this.finishMatch(false);
+      await this.finishMatch();
       return;
     }
 
@@ -524,10 +534,11 @@ export class EschatonRoom extends Server {
 
   private async runBotLobSubmissions(): Promise<void> {
     const state = this.getState();
+    const attention: BotAttention = {};
     const rng = this.nextRng();
     for (const fid of FACTION_IDS) {
       if (!state.seats[fid].isBot) continue;
-      const lobs = chooseBotLobs(state, fid, rng);
+      const lobs = chooseBotLobs(state, fid, rng, attention);
       for (const lob of lobs) {
         validateAndQueueLob(state, fid, lob);
       }
@@ -540,11 +551,6 @@ export class EschatonRoom extends Server {
 
     const outcome = resolveLobPhase(state, this.nextRng());
 
-    if (outcome.facultyShutdownTriggered) {
-      await this.finishMatch(true);
-      return;
-    }
-
     const focusLob = outcome.entries.find((e) => e.result.bodyShot !== null) ?? outcome.entries[0];
     this.broadcastAll({
       type: "LOB_RESOLUTION",
@@ -556,11 +562,6 @@ export class EschatonRoom extends Server {
       },
     });
 
-    if (outcome.meltdownTriggered) {
-      await this.enterMeltdownPhase();
-      return;
-    }
-
     await this.setPhaseAndAlarm("SIMULATION_PLAYBACK", PHASE_DURATIONS_MS.SIMULATION_PLAYBACK);
   }
 
@@ -571,7 +572,7 @@ export class EschatonRoom extends Server {
   ): Promise<void> {
     const state = this.getState();
     const now = Date.now();
-    const { facultyShutdown } = openDispute(
+    const { facultyRaid } = openDispute(
       state,
       cardId,
       filedBy,
@@ -580,8 +581,9 @@ export class EschatonRoom extends Server {
       referenceLobId,
     );
 
-    if (facultyShutdown) {
-      await this.finishMatch(true);
+    if (facultyRaid) {
+      state.activeDispute = null;
+      await this.enterMeltdownPhase();
       return;
     }
 
@@ -638,7 +640,11 @@ export class EschatonRoom extends Server {
       return;
     }
 
-    await this.setPhaseAndAlarm("AUDIT", PHASE_DURATIONS_MS.AUDIT);
+    if (state.disputeReturnPhase === "DIPLOMACY") {
+      await this.setPhaseAndAlarm("DIPLOMACY", PHASE_DURATIONS_MS.DIPLOMACY);
+    } else {
+      await this.setPhaseAndAlarm("AUDIT", PHASE_DURATIONS_MS.AUDIT);
+    }
   }
 
   private async enterMeltdownPhase(): Promise<void> {
@@ -666,118 +672,37 @@ export class EschatonRoom extends Server {
     this.broadcastSnapshots();
   }
 
-  private applyMeltdownInput(
-    roleId: SeatRoleId,
-    moveX: number,
-    moveZ: number,
-    throwAt?: [number, number, number],
-  ): void {
-    const m = this.getState().meltdown;
-    if (!m) return;
-    const p = m.players[roleId];
-    if (p.eliminated) return;
-
-    const mag = Math.hypot(moveX, moveZ);
-    const nx = mag > 1 ? moveX / mag : moveX;
-    const nz = mag > 1 ? moveZ / mag : moveZ;
-    p.vx = nx * 6.5;
-    p.vz = nz * 6.5;
-
-    const now = Date.now();
-    if (throwAt && roleId !== "GAMESTAT" && now >= p.cooldownUntil) {
-      p.cooldownUntil = now + 700;
-      const dx = throwAt[0] - p.x;
-      const dz = throwAt[2] - p.z;
-      const dist = Math.hypot(dx, dz) || 1;
-      const speed = 17.5;
-      m.balls.push({
-        id: `mb_${now}_${Math.random().toString(36).slice(2, 5)}`,
-        ownerRoleId: roleId,
-        x: p.x,
-        y: 1.3,
-        z: p.z,
-        vx: (dx / dist) * speed,
-        vy: 3.2,
-        vz: (dz / dist) * speed,
-      });
-    }
-  }
-
   private async stepMeltdownTick(): Promise<void> {
     const state = this.getState();
     const m = state.meltdown;
     if (!m) return;
 
     const now = Date.now();
-    const dt = PHASE_DURATIONS_MS.MELTDOWN_TICK / 1000;
     const rng = this.nextRng();
-
-    // Bot inputs
     for (const roleId of [...FACTION_IDS, "GAMESTAT"] as SeatRoleId[]) {
       if (state.seats[roleId].isBot) {
         const input = computeBotMeltdownInput(state, roleId, rng);
-        this.applyMeltdownInput(roleId, input.moveX, input.moveZ, input.throwAt);
+        applyMeltdownInput(state, roleId, input.moveX, input.moveZ, input.throwAt, now);
       }
     }
 
-    // Move players within court fences
-    const positions = {} as Record<SeatRoleId, [number, number, boolean]>;
-    for (const roleId of [...FACTION_IDS, "GAMESTAT"] as SeatRoleId[]) {
-      const p = m.players[roleId];
-      if (!p.eliminated) {
-        p.x = Math.max(COURT_BOUNDS.MIN_X + 1, Math.min(COURT_BOUNDS.MAX_X - 1, p.x + p.vx * dt));
-        p.z = Math.max(COURT_BOUNDS.MIN_Z + 1, Math.min(COURT_BOUNDS.MAX_Z - 1, p.z + p.vz * dt));
-      }
-      positions[roleId] = [Number(p.x.toFixed(2)), Number(p.z.toFixed(2)), p.eliminated];
-    }
-
-    // Advance dodgeballs & check hits (3 hits eliminates a player)
-    const remainingBalls: typeof m.balls = [];
-    for (const b of m.balls) {
-      b.vy -= 9.81 * dt;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.z += b.vz * dt;
-      if (b.y <= 0.05) continue;
-
-      let hitSomeone = false;
-      for (const roleId of [...FACTION_IDS, "GAMESTAT"] as SeatRoleId[]) {
-        if (roleId === b.ownerRoleId) continue;
-        const p = m.players[roleId];
-        if (p.eliminated) continue;
-        if (Math.hypot(b.x - p.x, b.z - p.z) <= 0.65) {
-          p.hitsTaken += 1;
-          if (p.hitsTaken >= 3) p.eliminated = true;
-          hitSomeone = true;
-          break;
-        }
-      }
-      if (!hitSomeone) remainingBalls.push(b);
-    }
-    m.balls = remainingBalls;
-
-    // Coach deLint marches closer to Court 14
-    m.deLintDistance = computeDeLintDistance(state, now);
-
+    const finished = stepMeltdown(state, now, PHASE_DURATIONS_MS.MELTDOWN_TICK / 1000);
     this.broadcastAll({
       type: "MELTDOWN_TICK",
-      positions,
+      positions: getMeltdownPositions(state),
       balls: m.balls,
       deLintDistance: m.deLintDistance,
     });
-
-    const activeFactions = FACTION_IDS.filter((fid) => !m.players[fid].eliminated);
-    if (now >= m.endsAt || activeFactions.length <= 1 || m.deLintDistance <= 0) {
-      await this.finishMatch(false);
+    if (finished) {
+      await this.finishMatch();
       return;
     }
-
     await this.ctx.storage.setAlarm(now + PHASE_DURATIONS_MS.MELTDOWN_TICK);
   }
 
-  private async finishMatch(forcedFacultyShutdown: boolean): Promise<void> {
+  private async finishMatch(): Promise<void> {
     const state = this.getState();
-    const { endingId, winnerFactionId } = evaluateMatchEnding(state, forcedFacultyShutdown);
+    const { endingId, winnerFactionId } = evaluateMatchEnding(state);
     state.phase = "POST_MATCH";
     state.phaseEndsAt = 0;
     await this.persist();
@@ -786,6 +711,7 @@ export class EschatonRoom extends Server {
       type: "MATCH_ENDED",
       endingId,
       winnerFactionId,
+      finalScores: state.finalScores,
     });
     this.broadcastSnapshots();
   }
@@ -822,6 +748,10 @@ export class EschatonRoom extends Server {
         return;
 
       case "SIMULATION_PLAYBACK": {
+        if (state.meltdownPending) {
+          await this.enterMeltdownPhase();
+          return;
+        }
         const nextDispute = state.pendingDisputeQueue.shift();
         if (nextDispute) {
           await this.enterDisputePhase(

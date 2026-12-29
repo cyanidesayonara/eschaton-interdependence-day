@@ -9,6 +9,9 @@ import {
   type WarheadType,
   previewTrajectory,
 } from "@shared/engine/ballistics";
+import { getFileableDisputes } from "@shared/engine/disputes";
+import { buildRoundRecap } from "@shared/engine/recap";
+import { FOOT_FAULT_POWER, MAX_FACULTY_ALERT, getRoundYield } from "@shared/engine/rules";
 import type {
   CourtTargetState,
   PublicMatchState,
@@ -18,6 +21,7 @@ import {
   FACTION_IDS,
   type CommentatorEvent,
   type DisputeId,
+  type UiKey,
   type FactionId,
   type ThemeConfig,
   type TutorialInterjectionEvent,
@@ -65,6 +69,8 @@ export class HudController {
   private selectedTradeTarget: FactionId = "faction_02";
   private selectedTradeAmount = 3;
   private selectedChatTarget: FactionId | "ALL" = "ALL";
+  private pickerOpen = false;
+  private sideOpen = window.innerWidth >= 1000;
 
   // Overlay widgets (target tooltip, Troeltsch radio banner, Pemulis interjection)
   private tooltipEl: HTMLDivElement | null = null;
@@ -122,6 +128,10 @@ export class HudController {
   }
 
   public updateState(state: PublicMatchState, yourRole: SeatRoleId | null): void {
+    if (state.phase !== this.latestState?.phase) {
+      this.pickerOpen = false;
+      this.showTargetTooltip(null, 0, 0);
+    }
     this.latestState = state;
     this.yourRole = yourRole;
 
@@ -219,7 +229,7 @@ export class HudController {
       let bestEnd = origin;
       const steps = 20;
       for (let i = 0; i <= steps; i += 1) {
-        const p = 0.12 + (0.88 * i) / steps;
+        const p = 0.12 + ((FOOT_FAULT_POWER - 0.13) * i) / steps;
         const end = evalEndpoint(az, el, p);
         const err = Math.hypot(end.x - worldPoint.x, end.z - worldPoint.z);
         if (err < bestErr) {
@@ -231,7 +241,7 @@ export class HudController {
 
       // Local ternary refinement around best coarse sample
       let lo = Math.max(0.1, bestP - 0.055);
-      let hi = Math.min(1.0, bestP + 0.055);
+      let hi = Math.min(FOOT_FAULT_POWER - 0.01, bestP + 0.055);
       for (let iter = 0; iter < 7; iter += 1) {
         const m1 = lo + (hi - lo) / 3;
         const m2 = hi - (hi - lo) / 3;
@@ -306,7 +316,19 @@ export class HudController {
     };
   }
 
+  /** Swaps the aiming hint for a warning when the power is past the line. */
+  private refreshFootFaultWarning(): void {
+    const el = this.hudRoot.querySelector<HTMLElement>("#aim-hint");
+    if (!el) return;
+    const over = this.power >= FOOT_FAULT_POWER;
+    el.classList.toggle("over-line", over);
+    el.textContent = over
+      ? this.themeStore.t("foot_fault_warning")
+      : (el.dataset.hint ?? "");
+  }
+
   public refreshAimPreview(): void {
+    this.refreshFootFaultWarning();
     if (
       !this.latestState ||
       !this.yourRole ||
@@ -384,7 +406,8 @@ export class HudController {
       <div style="font-size:10px;color:#94a3b8;line-height:1.35;">${esc(tMeta.description)}</div>
     `;
 
-    const maxX = Math.max(16, window.innerWidth - 252);
+    const side = this.hudRoot.querySelector<HTMLElement>(".hud-side:not(.closed)");
+    const maxX = Math.max(16, window.innerWidth - 252 - (side?.offsetWidth ?? 0));
     const maxY = Math.max(16, window.innerHeight - 135);
     this.tooltipEl.style.left = `${Math.min(maxX, clientX + 16)}px`;
     this.tooltipEl.style.top = `${Math.min(maxY, Math.max(14, clientY - 14))}px`;
@@ -398,6 +421,7 @@ export class HudController {
     if (!line) return;
 
     const comm = this.themeStore.config.sideline.commentator;
+    this.scene.spectatorSpeaks("commentating", Math.min(durationMs, 3800));
     if (this.radioTimerId !== null) {
       window.clearTimeout(this.radioTimerId);
       this.radioTimerId = null;
@@ -440,6 +464,7 @@ export class HudController {
 
   public showPemulisPopup(text: string, durationMs = 5000): void {
     const guide = this.themeStore.config.sideline.tutorialGuide;
+    this.scene.spectatorSpeaks("furious", Math.min(durationMs, 3200));
     if (this.pemulisTimerId !== null) {
       window.clearTimeout(this.pemulisTimerId);
       this.pemulisTimerId = null;
@@ -503,12 +528,12 @@ export class HudController {
     window.setTimeout(() => el.remove(), 1400);
   }
 
-  public showToast(message: string): void {
+  public showToast(message: string, durationMs = 2600): void {
     const el = document.createElement("div");
     el.className = "toast";
     el.textContent = message;
     document.body.appendChild(el);
-    window.setTimeout(() => el.remove(), 2600);
+    window.setTimeout(() => el.remove(), durationMs);
   }
 
   private renderHud(): void {
@@ -524,8 +549,11 @@ export class HudController {
     const wasChatFocused = document.activeElement === existingInput;
 
     const theme: ThemeConfig = this.themeStore.config;
-    const truceCapLabel = theme.terminology.truceCapLabel ?? "White Beanie";
-    const ledgerTitle = theme.terminology.ledgerTitle ?? "ENDSTAT LEDGER";
+    const t = (key: UiKey, vars?: Record<string, string | number>): string =>
+      esc(this.themeStore.t(key, vars));
+    const codeOf = (fid: FactionId): string => theme.factions[fid].code;
+    const truceCapLabel = theme.terminology.truceCapLabel ?? "";
+    const ledgerTitle = theme.terminology.ledgerTitle ?? "";
     const windSpeed = Math.hypot(state.wind.x, state.wind.z).toFixed(1);
     const windDeg = Math.round((Math.atan2(state.wind.x, -state.wind.z) * 180) / Math.PI);
     const secsLeft = Math.max(0, Math.ceil((state.phaseEndsAt - Date.now()) / 1000));
@@ -549,18 +577,21 @@ export class HudController {
       const pills: string[] = [];
       if (rt.ceasefireWith) {
         pills.push(
-          `<span class="status-pill truce">🕊️ TRUCE↔${esc(theme.factions[rt.ceasefireWith].code)}</span>`,
+          `<span class="status-pill truce">🕊️ ${t("pill_truce", { x: codeOf(rt.ceasefireWith) })}</span>`,
         );
       }
       if (rt.rivalFactionId) {
         pills.push(
-          `<span class="status-pill rival">🎯 RIVAL→${esc(theme.factions[rt.rivalFactionId].code)}</span>`,
+          `<span class="status-pill rival">🎯 ${t("pill_rival", { x: codeOf(rt.rivalFactionId) })}</span>`,
         );
       }
       if (rt.bunkerMentalityActive) {
-        pills.push(`<span class="status-pill bunker">🛡️ BUNKER</span>`);
+        pills.push(`<span class="status-pill bunker">🛡️ ${t("pill_bunker")}</span>`);
       } else if (rt.isNeutral) {
-        pills.push(`<span class="status-pill neutral">🏳️ NEUTRAL</span>`);
+        pills.push(`<span class="status-pill neutral">🏳️ ${t("pill_neutral")}</span>`);
+      }
+      if (rt.owesFavorTo) {
+        pills.push(`<span class="status-pill perk">🤝 ${t("pill_favor", { x: codeOf(rt.owesFavorTo) })}</span>`);
       }
       if (rt.perkActiveThisRound) {
         pills.push(`<span class="status-pill perk">★ ${esc(f.perk.name)}</span>`);
@@ -572,7 +603,7 @@ export class HudController {
             <span class="swatch" style="background:${f.palette.primary}"></span>
             <span><strong>${esc(f.code)}</strong> (${rt.ballsRemaining}b)</span>
             <span>Q:${queuedTag}</span>
-            <span>${rt.strategicScore}pt · ${rt.tilt}%</span>
+            <span><strong>${rt.strategicScore}</strong> · ${rt.tilt}%</span>
           </div>
           ${pills.length > 0 ? `<div class="status-pills">${pills.join("")}</div>` : ""}
         </div>
@@ -594,7 +625,9 @@ export class HudController {
             : "";
         const formattedText = c.text.startsWith("[BALL TRANSFER] +")
           ? `📦 Transferred ${c.text.replace("[BALL TRANSFER] ", "")} ${theme.terminology.ammoUnitPlural}`
-          : c.text;
+          : c.scrambled
+            ? this.themeStore.t("wire_scrambled")
+            : c.text;
         return `<div><strong style="color:#4ade80;">${esc(sender)}${esc(recipientTag)}:</strong> ${esc(formattedText)}</div>`;
       })
       .join("");
@@ -610,7 +643,8 @@ export class HudController {
 
     const tradeHtml = canTradeBalls
       ? `
-        <div style="font-weight:700;color:#4ade80;margin-top:2px;">BALL-TRADING DIPLOMACY</div>
+        <div style="font-weight:700;color:#4ade80;margin-top:2px;">${t("trade_title")}</div>
+        <div class="hint">${t("trade_hint")}</div>
         <div class="trade-bar">
           <select id="trade-target" aria-label="Trade recipient">
             ${FACTION_IDS.filter((id) => id !== this.yourRole)
@@ -628,54 +662,68 @@ export class HudController {
               )
               .join("")}
           </select>
-          <button class="btn" type="button" id="btn-trade-balls" style="flex:1;padding:4px 8px;font-size:11px;">📦 Send ${esc(theme.terminology.ammoUnitPlural)}</button>
+          <button class="btn" type="button" id="btn-trade-balls" style="flex:1;padding:4px 8px;font-size:11px;">📦 ${t("trade_button")}</button>
         </div>
       `
       : "";
 
     const bottomHtml = this.buildBottomControlsHtml(state, theme, truceCapLabel);
 
+    const yieldPct = Math.round(getRoundYield(Math.max(1, state.round)) * 100);
+    const alertDots =
+      "●".repeat(state.facultyAlert) + "○".repeat(MAX_FACULTY_ALERT - state.facultyAlert);
+    const phaseKey = `phase_${state.phase.toLowerCase()}` as UiKey;
+    // The arrow is drawn as seen from the default camera, where -Z is up
+    const windArrow = `<span class="wind-arrow" style="transform:rotate(${windDeg}deg)">↑</span>`;
+
     this.hudRoot.innerHTML = `
       <div class="crt-panel hud-top">
         <div class="hud-group">
           <span class="badge">RD ${state.round}/${state.maxRounds}</span>
-          <span class="badge warn" id="phase-badge">${esc(state.phase.replace("_", " "))} · <span id="phase-timer">${secsLeft}s</span></span>
-          <span class="badge">💨 ${windSpeed} m/s (${windDeg}°)</span>
-          <span class="badge">❄️ ${state.snowLevel}%${state.nuclearWinterRoundsLeft > 0 ? " [NUCLEAR WINTER]" : ""}</span>
-          ${state.whiteBeanieActive ? `<span class="badge" style="background:#fff;color:#0f172a;">🧢 ${esc(truceCapLabel.toUpperCase())}</span>` : ""}
+          <span class="badge warn" id="phase-badge">${t(phaseKey)} · <span id="phase-timer">${secsLeft}s</span></span>
+          <span class="badge">${windArrow} ${windSpeed} m/s</span>
+          <span class="badge wide-only">❄️ ${state.snowLevel}%</span>
+          ${state.nuclearWinterRoundsLeft > 0 ? `<span class="badge danger">☢ ${t("nuclear_winter_label")}</span>` : ""}
+          <span class="badge wide-only" title="${t("yield_help")}">${t("yield_label", { n: yieldPct })}${state.doubleYieldActive ? " ×2" : ""}</span>
+          <span class="badge ${state.facultyAlert > 1 ? "warn" : ""}" title="${t("faculty_help")}">👣 ${t("faculty_label")} ${alertDots}</span>
+          ${state.whiteBeanieActive ? `<span class="badge" style="background:#fff;color:#0f172a;">🧢 ${esc(truceCapLabel)}</span>` : ""}
         </div>
 
         <div class="hud-group">
           <div class="tilt-bar-wrap">
-            <span class="badge ${tiltClass}">${esc(theme.terminology.tiltMeterLabel)}: ${state.globalTilt}%</span>
-            <div class="tilt-track"><div class="tilt-fill" style="width:${state.globalTilt}%"></div></div>
+            <span class="badge ${tiltClass}">${esc(theme.terminology.tiltMeterLabel)} ${state.globalTilt}%</span>
+            <div class="tilt-track wide-only"><div class="tilt-fill" style="width:${state.globalTilt}%"></div></div>
           </div>
-          ${canSkipSolo ? `<button class="btn active" id="btn-skip-phase">${state.phase === "LOB_INPUT" ? "🚀 Launch Salvo Now" : "⏭ Next Phase"}</button>` : ""}
+          ${canSkipSolo ? `<button class="btn active" id="btn-skip-phase">${state.phase === "LOB_INPUT" ? `🚀 ${t("launch_now")}` : `⏭ ${t("next_phase")}`}</button>` : ""}
           <button class="btn ghost" id="btn-dorm-hud" title="${esc(theme.meta.promoBoardTitle)}">📌 ¹⁴</button>
-          <button class="btn ghost" id="btn-mute">${this.audio.isMuted() ? "🔇" : "🔊"}</button>
-          <button class="btn ghost" id="btn-rules">?</button>
+          <button class="btn ghost" id="btn-mute" aria-label="Sound">${this.audio.isMuted() ? "🔇" : "🔊"}</button>
+          <button class="btn ghost" id="btn-rules" aria-label="Rules">?</button>
           <button class="btn ghost" id="btn-cam-reset" title="Reset Overview Camera">🎥</button>
+          <button class="btn ghost" id="btn-side" aria-expanded="${this.sideOpen}" title="${esc(ledgerTitle)}">☰</button>
         </div>
       </div>
 
+      ${state.phase === "AUDIT" ? this.buildRecapHtml(state) : ""}
       ${
-        hazard || bulletin
-          ? `<div class="crt-panel hud-ticker">
-              ${hazard ? `<div><strong style="color:#facc15;">⚠ HAZARD:</strong> ${esc(hazard.title)} — ${esc(hazard.effectSummary)}</div>` : ""}
-              ${bulletin ? `<div><strong style="color:#4ade80;">📺 ${esc(bulletin.headline)}</strong> · ${esc(bulletin.effectSummary)}</div>` : ""}
+        state.phase !== "AUDIT" && state.phase !== "MELTDOWN" && state.phase !== "DISPUTE" && (hazard || bulletin)
+          ? `<div class="crt-panel hud-ticker ${state.phase === "BRIEFING" ? "fresh" : ""}">
+              ${hazard ? `<div><strong style="color:#facc15;">⚠ ${esc(hazard.title)}</strong> ${esc(hazard.effectSummary)}</div>` : ""}
+              ${bulletin ? `<div><strong style="color:#4ade80;">📺 ${esc(bulletin.headline)}</strong> ${esc(bulletin.effectSummary)}</div>` : ""}
             </div>`
           : ""
       }
+      ${this.pickerOpen ? this.buildPickerHtml(state) : ""}
 
-      <div class="crt-panel hud-side">
+      <div class="crt-panel hud-side ${this.sideOpen && !this.pickerOpen && state.phase !== "DISPUTE" ? "" : "closed"}">
         <div style="font-weight:700;color:#4ade80;display:flex;justify-content:space-between;">
           <span>${esc(ledgerTitle)}</span>
-          <span>ROOM: ${esc(state.roomCode)}</span>
+          <span>${esc(state.roomCode)}</span>
         </div>
+        <div class="hint" title="${t("score_help")}">${t("score_label")} · ${esc(theme.terminology.tiltMeterLabel)}</div>
         ${scoreboardRows}
         ${tradeHtml}
-        <div style="font-weight:700;color:#4ade80;margin-top:4px;">DIPLOMACY WIRE</div>
-        <div class="chat-box">${chatRows || `<span style="opacity:0.6;">No messages yet...</span>`}</div>
+        <div style="font-weight:700;color:#4ade80;margin-top:4px;">${t("wire_title")}</div>
+        <div class="chat-box">${chatRows || `<span style="opacity:0.6;">${t("wire_empty")}</span>`}</div>
         <form class="chat-form" id="chat-form">
           <select id="chat-target">
             <option value="ALL" ${this.selectedChatTarget === "ALL" ? "selected" : ""}>ALL</option>
@@ -686,12 +734,12 @@ export class HudController {
               )
               .join("")}
           </select>
-          <input id="chat-input" placeholder="Whisper or bluff..." maxlength="160" />
+          <input id="chat-input" placeholder="${t("chat_placeholder")}" maxlength="160" />
           <button class="btn" type="submit">Send</button>
         </form>
       </div>
 
-      <div class="crt-panel hud-bottom">
+      <div class="crt-panel hud-bottom ${state.phase === "DISPUTE" ? "closed" : ""}">
         ${bottomHtml}
       </div>
     `;
@@ -703,6 +751,105 @@ export class HudController {
     }
 
     this.wireHudEvents(state);
+    this.measureInsets();
+  }
+
+  /** Tells the camera how much of the screen the panels cover. */
+  private measureInsets(): void {
+    requestAnimationFrame(() => {
+      const top = this.hudRoot.querySelector(".hud-top")?.getBoundingClientRect().bottom ?? 0;
+      const low =
+        document.querySelector(".dispute-sheet") ?? this.hudRoot.querySelector(".hud-bottom");
+      const bottom = low ? window.innerHeight - low.getBoundingClientRect().top : 0;
+      const side = this.hudRoot.querySelector<HTMLElement>(".hud-side:not(.closed)");
+      // The shot has empty snow at its edges, so the side panel needs only half its width
+      const right = side && window.innerWidth >= 1000 ? side.offsetWidth * 0.5 : 0;
+      this.scene.director.setInsets(top, right, bottom, 0);
+    });
+  }
+
+  public setCoachDistance(meters: number): void {
+    const el = this.hudRoot.querySelector("#coach-distance");
+    if (el) el.textContent = `${meters}m`;
+  }
+
+  /** Who hit whom this round, and how it moved your standing. */
+  private buildRecapHtml(state: PublicMatchState): string {
+    const theme = this.themeStore.config;
+    const recap = buildRoundRecap(state);
+    const tag = (fid: FactionId): string =>
+      `<b style="color:${theme.factions[fid].palette.accent};border-bottom:2px solid ${theme.factions[fid].palette.primary}">${esc(theme.factions[fid].code)}</b>`;
+    // Lines come from the theme with {x}/{y} slots; fill those with colored tags
+    const line = (attacker: FactionId, victim: FactionId, n: number): string =>
+      esc(this.themeStore.config.ui.recap_hit)
+        .replace("{x}", tag(attacker))
+        .replace("{y}", tag(victim))
+        .replace("{n}", `<b>${n}</b>`);
+
+    const me = this.yourRole;
+    const mine = (e: { attacker: FactionId; victim: FactionId }): boolean =>
+      e.attacker === me || e.victim === me;
+    const rows = recap.exchanges
+      .filter((e) => e.attacker !== e.victim)
+      .sort((a, b) => Number(mine(b)) - Number(mine(a)))
+      .slice(0, 7)
+      .map((e) => {
+        const notes = [
+          e.destroyed > 0 ? this.themeStore.t("recap_destroyed", { n: e.destroyed }) : "",
+          e.bodyShots > 0 ? this.themeStore.t("recap_body_shot") : "",
+        ].filter(Boolean);
+        return `<li class="${mine(e) ? "mine" : ""}">${line(e.attacker, e.victim, e.damage)}${notes.length ? ` <em>${esc(notes.join(", "))}</em>` : ""}</li>`;
+      })
+      .join("");
+
+    const delta = (v: number): string =>
+      `<span style="color:${v >= 0 ? "#86efac" : "#fca5a5"}">${v >= 0 ? "+" : ""}${v}</span>`;
+    const scores = [...FACTION_IDS]
+      .sort((a, b) => state.factions[b].strategicScore - state.factions[a].strategicScore)
+      .map((f) => `<span>${tag(f)} ${state.factions[f].strategicScore} ${delta(recap.scoreDelta[f])}</span>`)
+      .join("");
+    const yours =
+      me && me !== "GAMESTAT"
+        ? `<div class="hint">${esc(this.themeStore.t("recap_your_lobs", { n: recap.lobsBy[me].onTarget, m: recap.lobsBy[me].thrown }))}</div>`
+        : "";
+
+    return `
+      <div class="crt-panel hud-recap">
+        <strong>${esc(this.themeStore.t("recap_title", { n: state.round }))}</strong>
+        ${yours}
+        ${rows ? `<ul>${rows}</ul>` : `<p>${esc(this.themeStore.t("recap_empty"))}</p>`}
+        <div class="recap-scores">${scores}</div>
+      </div>
+    `;
+  }
+
+  private buildPickerHtml(state: PublicMatchState): string {
+    if (!this.yourRole || this.yourRole === "GAMESTAT") return "";
+    const theme = this.themeStore.config;
+    const left = state.factions[this.yourRole].disputeFilingsLeft;
+    const options = getFileableDisputes(state, this.yourRole);
+    const rows = options
+      .slice(0, 5)
+      .map((o) => {
+        const card = this.themeStore.getDispute(o.cardId);
+        const why = o.against
+          ? this.themeStore.t("picker_against", { x: theme.factions[o.against].code, n: o.damageAtStake })
+          : this.themeStore.t("picker_weather");
+        return `<button class="faction-card" data-file-card="${o.cardId}" data-file-ref="${esc(o.referenceLobId ?? "")}">
+          <strong>${esc(card.title)}</strong><br /><span class="hint">${esc(why)}</span>
+        </button>`;
+      })
+      .join("");
+    const empty = this.themeStore.t(left > 0 ? "picker_empty" : "picker_no_filings");
+    return `
+      <div class="crt-panel hud-picker" id="dispute-picker">
+        <div class="dispute-head">
+          <strong>${esc(this.themeStore.t("picker_title"))}</strong>
+          <span class="hint">${esc(this.themeStore.t("picker_filings", { n: left }))}</span>
+        </div>
+        ${rows || `<p>${esc(empty)}</p>`}
+      </div>
+    `;
   }
 
   private buildBottomControlsHtml(
@@ -715,9 +862,9 @@ export class HudController {
       return `
         <div class="hud-group">
           <span class="badge danger">💥 ${esc(theme.terminology.meltdownLabel)}</span>
-          <span>Move: <strong>WASD / Arrows</strong> · Click court to hurl tennis balls!</span>
+          <span>${esc(this.themeStore.t("meltdown_hint"))}</span>
         </div>
-        <span class="badge warn">🚨 ${esc(theme.sideline.facultyThreat.name)} Distance: ${dist}m</span>
+        <span class="badge warn">🚨 ${esc(theme.sideline.facultyThreat.name)} <span id="coach-distance">${dist}m</span></span>
       `;
     }
 
@@ -733,7 +880,7 @@ export class HudController {
       `;
     }
 
-    if (!this.yourRole) return `<span>Spectating Courts...</span>`;
+    if (!this.yourRole) return `<span>${esc(this.themeStore.t("spectating"))}</span>`;
 
     const myTheme = theme.factions[this.yourRole];
     const myRt = state.factions[this.yourRole];
@@ -751,14 +898,19 @@ export class HudController {
     const myStatusBadges: string[] = [];
     if (myRt.ceasefireWith) {
       myStatusBadges.push(
-        `<span class="badge" style="background:#f8fafc;color:#0f172a;">🕊️ Truce: ${esc(theme.factions[myRt.ceasefireWith].code)}</span>`,
+        `<span class="badge" style="background:#f8fafc;color:#0f172a;">🕊️ ${esc(this.themeStore.t("pill_truce", { x: theme.factions[myRt.ceasefireWith].code }))}</span>`,
       );
     }
     if (myRt.rivalFactionId) {
       myStatusBadges.push(
-        `<span class="badge warn">🎯 Rival: ${esc(theme.factions[myRt.rivalFactionId].code)} (Wind Preview ON)</span>`,
+        `<span class="badge warn">🎯 ${esc(this.themeStore.t("pill_rival", { x: theme.factions[myRt.rivalFactionId].code }))}</span>`,
       );
     }
+
+    const windSolved = this.yourRole === "faction_06" && myRt.rivalFactionId !== null;
+    const aimHint = this.themeStore.t(windSolved ? "wind_solved_hint" : "wind_hint");
+    const canFile =
+      (isDiplomacy || state.phase === "AUDIT") && this.yourRole !== null;
 
     return `
       <div class="hud-group">
@@ -780,7 +932,7 @@ export class HudController {
               <input id="sl-elev" type="range" min="0.15" max="1.25" step="0.02" value="${this.elevation}" />
             </label>
             <label class="slider-field">Power ${Math.round(this.power * 100)}%
-              <input id="sl-power" type="range" min="0.12" max="1" step="0.01" value="${this.power}" />
+              <input id="sl-power" class="power" type="range" min="0.12" max="1" step="0.01" value="${this.power}" />
             </label>
             <label class="slider-field">Topspin ${this.topspin.toFixed(1)}
               <input id="sl-topspin" type="range" min="-1" max="1" step="0.1" value="${this.topspin}" />
@@ -789,11 +941,11 @@ export class HudController {
               <input id="sl-sidespin" type="range" min="-1" max="1" step="0.1" value="${this.sidespin}" />
             </label>
           </div>
-          <button class="btn active" id="btn-queue-lob">🎾 Queue Lob</button>
-          <button class="btn ghost" id="btn-clear-lobs">Clear</button>
+          <button class="btn active" id="btn-queue-lob">🎾 ${esc(this.themeStore.t("queue_lob"))}</button>
+          <button class="btn ghost" id="btn-clear-lobs">${esc(this.themeStore.t("clear_lobs"))}</button>
           <button class="btn ghost" id="btn-cam-shoulder">${isShoulder ? "🗺️ Overview" : "👁️ Shoulder"}</button>
         `
-            : `<span style="opacity:0.85;">${isDiplomacy ? "Diplomacy Phase — trade balls, whisper deals, activate your Perk, or file a Rules Dispute!" : "Click any garment target during Lob Phase to lock ballistic aim."}</span>`
+            : `<span style="opacity:0.85;">${esc(this.themeStore.t(isDiplomacy ? "diplomacy_hint" : "wait_hint"))}</span>`
         }
       </div>
 
@@ -807,12 +959,13 @@ export class HudController {
             : ""
         }
         ${
-          isDiplomacy || state.phase === "AUDIT"
-            ? `<button class="btn warn" id="btn-file-dispute">⚖️ File Dispute</button>`
+          canFile
+            ? `<button class="btn warn" id="btn-file-dispute" aria-expanded="${this.pickerOpen}">⚖️ ${esc(this.themeStore.t("file_dispute"))} (${myRt.disputeFilingsLeft})</button>`
             : ""
         }
         <button class="btn danger" id="btn-break-circle">💥 ${esc(theme.terminology.breakButtonLabel)}</button>
       </div>
+      ${isLobPhase ? `<span class="hint aim-hint" id="aim-hint" data-hint="${esc(aimHint)}">${esc(aimHint)}</span>` : ""}
     `;
   }
 
@@ -942,9 +1095,25 @@ export class HudController {
     });
 
     this.hudRoot.querySelector("#btn-file-dispute")?.addEventListener("click", () => {
-      const cardId: DisputeId =
-        state.snowLevel >= 30 ? "dispute_snow_winter" : "dispute_umbrella_typo";
-      this.transport?.send({ type: "FILE_DISPUTE", cardId });
+      this.pickerOpen = !this.pickerOpen;
+      this.audio.playCrtBeep(520, 0.05);
+      this.renderHud();
+    });
+
+    this.hudRoot.querySelectorAll<HTMLButtonElement>("[data-file-card]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.pickerOpen = false;
+        this.transport?.send({
+          type: "FILE_DISPUTE",
+          cardId: btn.dataset.fileCard as DisputeId,
+          referenceLobId: btn.dataset.fileRef || undefined,
+        });
+      });
+    });
+
+    this.hudRoot.querySelector("#btn-side")?.addEventListener("click", () => {
+      this.sideOpen = !this.sideOpen;
+      this.renderHud();
     });
 
     this.hudRoot.querySelector("#btn-break-circle")?.addEventListener("click", () => {
@@ -1003,8 +1172,11 @@ export class HudController {
         const pos = this.scene.getCharacterHeadScreenPos(b.roleId);
         if (pos && pos.visible) {
           b.el.style.display = "block";
-          b.el.style.left = `${pos.x}px`;
-          b.el.style.top = `${pos.y}px`;
+          // Anchored bottom-center; keep the whole bubble clear of the top bar
+          const half = b.el.offsetWidth / 2 + 6;
+          const x = Math.min(window.innerWidth - half, Math.max(half, pos.x));
+          b.el.style.left = `${x}px`;
+          b.el.style.top = `${Math.max(b.el.offsetHeight + 62, pos.y)}px`;
         } else {
           b.el.style.display = "none";
         }

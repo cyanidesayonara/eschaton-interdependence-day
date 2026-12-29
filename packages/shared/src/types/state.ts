@@ -2,6 +2,7 @@
 
 import type {
   BallisticTarget,
+  HitClassification,
   LobCommand,
   LobSimulationResult,
   PlayerAvatarHitbox,
@@ -70,6 +71,35 @@ export interface FactionRuntimeState {
   inActiveDispute: boolean;
   damageTakenThisRound: number;
   wasAttackedThisRound: boolean;
+  /** Formal objections this faction may still file this match. */
+  disputeFilingsLeft: number;
+  /** Set by a ball gift: votes with the giver in their next dispute and holds fire on them. */
+  owesFavorTo: FactionId | null;
+  /** Whole-match totals behind strategicScore (see computeStrategicScore). */
+  damageDealtTotal: number;
+  damageSustainedTotal: number;
+  scoreBonus: number;
+  scoreAtRoundStart: number;
+  tiltAtRoundStart: number;
+}
+
+/** One target's worth of consequences from one lob, kept so rulings can undo or amend it. */
+export interface AppliedTargetDamage {
+  readonly targetId: string;
+  readonly ownerId: FactionId;
+  readonly classification: HitClassification;
+  damage: number;
+  victimTiltGain: number;
+  falloutAdded: number;
+}
+
+export interface LobOutcome {
+  applied: AppliedTargetDamage[];
+  footFault: boolean;
+  /** A light target that the crosswind nudged as this lob came down. */
+  windDriftTargetId: string | null;
+  /** Set once a ruling has struck this lob from the record. */
+  voided: boolean;
 }
 
 export interface QueuedLobEntry {
@@ -84,6 +114,7 @@ export interface VerifiedLobEntry {
   readonly factionId: FactionId;
   readonly command: LobCommand;
   readonly result: LobSimulationResult;
+  readonly outcome: LobOutcome;
 }
 
 export interface ActiveDisputeState {
@@ -102,8 +133,11 @@ export interface MeltdownPlayerState {
   vx: number;
   vz: number;
   hitsTaken: number;
+  hitsLanded: number;
   eliminated: boolean;
   cooldownUntil: number;
+  /** Brief grace after being hit so one kid cannot be juggled. */
+  safeUntil: number;
 }
 
 export interface LiveMeltdownBall {
@@ -161,10 +195,19 @@ export interface MatchState {
   lastRoundResults: VerifiedLobEntry[];
   pendingDisputeQueue: { cardId: DisputeId; filedBy: FactionId; referenceLobId?: string }[];
   activeDispute: ActiveDisputeState | null;
+  /** Phase to resume once the current dispute is settled. */
+  disputeReturnPhase: "DIPLOMACY" | "AUDIT";
+  /** `cardId:lobId` keys already ruled on, so nobody can relitigate them. */
+  ruledDisputeKeys: string[];
+  /** 0..3. Noise and body shots raise it; at 3 the faculty storm the courts. */
+  facultyAlert: number;
+  /** The last salvo tipped the match over; Meltdown starts once it has played out. */
+  meltdownPending: boolean;
   meltdown: MeltdownState | null;
   chatLog: ChatLogEntry[];
   endingId: EndingId | null;
   winnerFactionId: FactionId | null;
+  finalScores: Record<FactionId, number> | null;
 }
 
 export type PublicMatchState = Omit<MatchState, "queuedLobs"> & {

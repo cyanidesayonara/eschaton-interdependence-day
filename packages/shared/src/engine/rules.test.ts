@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createSeededRng } from "../data/courtLayout";
 import { chooseBotLobs } from "./bots";
+import { castDisputeVote, openDispute, resolveActiveDispute } from "./disputes";
+import { computeDeLintDistance, evaluateMatchEnding, initializeMeltdown } from "./meltdown";
 import {
   activateFactionPerk,
-  castDisputeVote,
   createInitialMatchState,
-  openDispute,
-  resolveActiveDispute,
+  executeBallTrade,
   sanitizePublicState,
   startNewRound,
   validateAndQueueLob,
@@ -52,13 +52,7 @@ describe("Match Rules & Faction Mechanics", () => {
     expect(state.factions.faction_01.tilt).toBe(25);
   });
 
-  it("executes diplomacy ball transfers and crowns meltdown_survivor when faculty has not arrived", async () => {
-    const {
-      computeDeLintDistance,
-      evaluateMatchEnding,
-      executeBallTrade,
-      initializeMeltdown,
-    } = await import("./rules");
+  it("executes diplomacy ball transfers and crowns meltdown_survivor when faculty has not arrived", () => {
     const state = createInitialMatchState("TEST", "seed-4");
     state.phase = "DIPLOMACY";
     state.factions.faction_02.tilt = 20;
@@ -77,7 +71,7 @@ describe("Match Rules & Faction Mechanics", () => {
     for (const fid of ["faction_01", "faction_02", "faction_04", "faction_05", "faction_06"] as const) {
       state.meltdown!.players[fid].hitsTaken = 2;
     }
-    const ending = evaluateMatchEnding(state, false);
+    const ending = evaluateMatchEnding(state);
     expect(ending.endingId).toBe("meltdown_survivor");
     expect(ending.winnerFactionId).toBe("faction_03");
   });

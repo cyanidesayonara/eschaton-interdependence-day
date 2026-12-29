@@ -58,7 +58,7 @@ class EschatonApp {
 
   // Online Lobby tracking
   private inOnlineLobby = false;
-  private onlineLobbyRoomCode = "ETA1";
+  private onlineLobbyRoomCode = "";
   private pendingInitialOnlineRole: SeatRoleId | null = null;
 
   constructor() {
@@ -196,7 +196,7 @@ class EschatonApp {
     this.scene.director.resetOverviewAngle();
 
     if (opts.mode === "ONLINE") {
-      const roomCode = (opts.roomCode ?? "ETA1").trim().toUpperCase() || "ETA1";
+      const roomCode = (opts.roomCode ?? "").trim().toUpperCase() || this.themeStore.t("default_room_code");
       this.inOnlineLobby = true;
       this.onlineLobbyRoomCode = roomCode;
       this.pendingInitialOnlineRole = opts.roleId;
@@ -236,7 +236,7 @@ class EschatonApp {
 
     switch (msg.type) {
       case "STATE_SNAPSHOT":
-        this.scene.syncState(msg.state);
+        this.scene.syncState(msg.state, msg.yourRole);
         this.hud.updateState(msg.state, msg.yourRole);
 
         if (msg.state.phase === "LOBBY") {
@@ -271,6 +271,7 @@ class EschatonApp {
           mountDisputeModal(
             this.modalEl,
             this.themeStore.config,
+            msg.state,
             msg.state.activeDispute,
             msg.yourRole,
             (ruling) => {
@@ -295,7 +296,7 @@ class EschatonApp {
             const warn = this.themeStore.pickFacultyWarning("approaching");
             if (warn) this.hud.showToast(`🚨 ${warn}`);
           }
-        } else if (msg.phase === "LOB_INPUT") {
+        } else if (msg.phase === "LOB_INPUT" || msg.phase === "AUDIT") {
           this.scene.director.setOverview();
         } else if (msg.phase === "MELTDOWN") {
           this.modalEl.innerHTML = "";
@@ -331,13 +332,16 @@ class EschatonApp {
         if (msg.cardId === "dispute_white_beanie" && msg.ruling === "B") {
           this.hud.showRadioBanner("betrayal");
         }
-        this.hud.showToast(
-          `Ruling ${msg.ruling} enacted (${msg.globalTiltDelta >= 0 ? "+" : ""}${msg.globalTiltDelta}% ${this.themeStore.config.terminology.tiltMeterLabel})`,
-        );
+        {
+          const card = this.themeStore.getDispute(msg.cardId);
+          const ruling = msg.ruling === "A" ? card.rulingA : card.rulingB;
+          this.hud.showToast(this.themeStore.t("dispute_ruled", { x: ruling.verdictText }), 5200);
+        }
         break;
 
       case "MELTDOWN_TICK":
         this.scene.updateMeltdownEntities(msg.positions, msg.balls, yourRole);
+        this.hud.setCoachDistance(msg.deLintDistance);
         break;
 
       case "MATCH_ENDED":
@@ -351,6 +355,7 @@ class EschatonApp {
             ...state,
             endingId: msg.endingId,
             winnerFactionId: msg.winnerFactionId,
+            finalScores: msg.finalScores,
           };
           mountPostMatchModal(
             this.modalEl,
@@ -367,7 +372,13 @@ class EschatonApp {
         break;
 
       case "ERROR":
-        this.hud.showToast(`⚠ ${msg.message}`);
+        this.hud.showToast(
+          msg.code === "NO_FILINGS"
+            ? this.themeStore.t("error_no_filings")
+            : msg.code === "NO_GROUNDS"
+              ? this.themeStore.t("error_no_grounds")
+              : `⚠ ${msg.message}`,
+        );
         break;
 
       default:
@@ -418,13 +429,13 @@ class EschatonApp {
   }
 
   private triggerDisputeInterjection(cardId: DisputeId): void {
-    let key: TutorialInterjectionEvent = "map_territory_violation";
-    if (cardId === "dispute_player_gear") {
-      key = "body_shot";
-    } else if (cardId === "dispute_foot_fault") {
-      key = "foot_fault";
-    }
-    this.hud.showPemulisInterjection(key);
+    // Only the arguments he actually has a line for; the card carries the rest
+    const quips: Partial<Record<DisputeId, TutorialInterjectionEvent>> = {
+      dispute_snow_winter: "map_territory_violation",
+      dispute_foot_fault: "foot_fault",
+    };
+    const key = quips[cardId];
+    if (key) this.hud.showPemulisInterjection(key);
   }
 
   private handleCharacterBark(

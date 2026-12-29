@@ -17,6 +17,7 @@ import {
   type HazardTheme,
   type ThemeConfig,
   type TutorialInterjectionEvent,
+  type UiKey,
   validateThemeConfig,
 } from "@shared/types/theme";
 
@@ -39,6 +40,16 @@ function resolveDefaultThemeId(): AvailableThemeId {
   return "canon";
 }
 
+export function formatUi(
+  theme: ThemeConfig,
+  key: UiKey,
+  vars: Record<string, string | number> = {},
+): string {
+  return theme.ui[key].replace(/\{(\w+)\}/g, (whole, name: string) =>
+    name in vars ? String(vars[name]) : whole,
+  );
+}
+
 export class ThemeStore {
   public readonly config: ThemeConfig;
   private readonly disputesById: ReadonlyMap<DisputeId, DisputeTheme>;
@@ -51,6 +62,11 @@ export class ThemeStore {
     this.disputesById = new Map(config.disputes.map((d) => [d.id, d]));
     this.hazardsById = new Map(config.hazards.map((h) => [h.id, h]));
     this.bulletinsById = new Map(config.bulletins.map((b) => [b.id, b]));
+  }
+
+  /** A themed interface string with its `{placeholders}` filled in. */
+  public t(key: UiKey, vars: Record<string, string | number> = {}): string {
+    return formatUi(this.config, key, vars);
   }
 
   public getFaction(id: FactionId): FactionTheme {

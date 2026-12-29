@@ -1,10 +1,6 @@
 // apps/client/src/scene/CourtScene.ts
 
-import {
-  COURT_BOUNDS,
-  COURT_NETS,
-  FACTION_BASELINES,
-} from "@shared/data/courtLayout";
+import { COURT_BOUNDS, COURT_NETS } from "@shared/data/courtLayout";
 import {
   type LobCommand,
   type LobModifiers,
@@ -29,7 +25,9 @@ import {
 import * as THREE from "three";
 import type { SynthAudio } from "../audio/SynthAudio";
 import { CameraDirector } from "./CameraDirector";
-import { CharacterRig } from "./CharacterRig";
+import { MeshKit } from "./MeshKit";
+import { buildBackdrop, buildMonitor, buildTargetProp } from "./Props";
+import { StageCast } from "./StageCast";
 import {
   addInkOutline,
   createToonMaterial,
@@ -45,6 +43,10 @@ export interface ImpactPopupEvent {
 interface ActiveFlightPlayback {
   readonly mesh: THREE.Mesh;
   readonly samples: readonly TrajectorySample[];
+  readonly shooterId: FactionId;
+  readonly hits: readonly { ownerId: FactionId; big: boolean }[];
+  /** Only the first of a cluster's flights gets the swing and the reactions. */
+  readonly isPrimary: boolean;
   readonly startDelaySec: number;
   readonly durationSec: number;
   readonly detonationPoint: Vec3;
@@ -56,6 +58,8 @@ interface ActiveFlightPlayback {
   readonly impactLabel: string | null;
   readonly impactColor: string;
   readonly isFocus: boolean;
+  readonly isYours: boolean;
+  swung: boolean;
   launchedSoundPlayed: boolean;
   bounceSoundPlayed: boolean;
   finished: boolean;
@@ -84,7 +88,15 @@ export class CourtScene {
   private drawnSnowPatchCount = 0;
 
   // Entities
-  private readonly characterRigs = new Map<SeatRoleId, CharacterRig>();
+  private readonly cast: StageCast;
+  private cartMonitor: THREE.Group | null = null;
+  private snowBlanket: THREE.MeshBasicMaterial | null = null;
+  private readonly landingMarks = new THREE.Group();
+  private readonly driftArrow = new THREE.Group();
+  private readonly lastHits = new Map<SeatRoleId, number>();
+  private readonly seenMeltdownBalls = new Set<string>();
+  private yourRole: SeatRoleId | null = null;
+  private lastPhase: PublicMatchState["phase"] = "LOBBY";
   private readonly targetMeshes = new Map<string, THREE.Group>();
   private readonly targetHitProxies: THREE.Mesh[] = [];
   private readonly latestTargetsById = new Map<string, CourtTargetState>();
@@ -116,6 +128,7 @@ export class CourtScene {
   private playbackElapsed = 0;
   private shockwaves: ShockwaveRing[] = [];
   private meltdownBallMeshes: THREE.Mesh[] = [];
+  private readonly scorchedMat = createToonMaterial("#3f3a36");
   private readonly sharedBallGeo = new THREE.SphereGeometry(0.15, 10, 8);
   private readonly sharedBallMat = createToonMaterial("#d9f99d", {
     emissive: new THREE.Color("#65a30d"),
@@ -157,7 +170,11 @@ export class CourtScene {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
+    this.director.resize(container.clientWidth, container.clientHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Phones keep the cheap blob shadows
+    this.renderer.shadowMap.enabled = window.matchMedia("(pointer: fine)").matches;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
 
     // Crisp comic-book 3-point November lighting
@@ -165,6 +182,15 @@ export class CourtScene {
     this.scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xfffbeb, 1.42);
     sun.position.set(18, 34, 20);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -22;
+    sun.shadow.camera.right = 22;
+    sun.shadow.camera.top = 22;
+    sun.shadow.camera.bottom = -22;
+    sun.shadow.camera.far = 90;
+    sun.shadow.bias = -0.0012;
+    sun.shadow.normalBias = 0.03;
     this.scene.add(sun);
     const rim = new THREE.DirectionalLight(0xbae6fd, 0.55);
     rim.position.set(-16, 18, -24);
@@ -191,8 +217,14 @@ export class CourtScene {
     // Animated fence windsock
     this.windsockCone = this.buildWindsock();
 
-    // Characters (6 factions + Otis P. Lord)
-    this.buildCharacters();
+    this.cast = new StageCast(this.scene, theme);
+    this.cast.onMonitorCrash = () => {
+      if (this.cartMonitor) this.cartMonitor.visible = false;
+      this.audio.playGlassCrack();
+      this.director.addShake(0.8);
+    };
+    this.scene.add(buildBackdrop(), this.landingMarks);
+    this.buildDriftArrow();
 
     // Hover highlight ring under raycasted clothing targets
     this.hoverRing = new THREE.Mesh(
@@ -469,7 +501,9 @@ export class CourtScene {
       }),
     );
     courtMesh.rotation.x = -Math.PI / 2;
+    courtMesh.receiveShadow = true;
     this.scene.add(courtMesh);
+    this.buildSnowBlanket(width, depth);
 
     // 4 tennis nets
     const postMat = createToonMaterial("#1e293b");
@@ -553,18 +587,9 @@ export class CourtScene {
     addInkOutline(tableTop, 1.04);
     cart.add(tableTop);
 
-    // Brick-sized CRT monitor
-    const monitorBody = new THREE.Mesh(
-      new THREE.BoxGeometry(0.76, 0.64, 0.65),
-      createToonMaterial("#e2e8f0"),
-    );
-    monitorBody.position.set(0, 1.23, -0.06);
-    addInkOutline(monitorBody, 1.05);
-    cart.add(monitorBody);
-
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.44), this.crtScreenMat);
-    screen.position.set(0, 1.25, 0.275);
-    cart.add(screen);
+    this.cartMonitor = buildMonitor(this.crtScreenMat, false);
+    this.cartMonitor.position.set(0, 0.91, 0.05);
+    cart.add(this.cartMonitor);
 
     // Jaunty tilted umbrella tucked beside/behind Otis so CRT & propeller beanie stay visible
     const umbrellaPivot = new THREE.Group();
@@ -609,51 +634,77 @@ export class CourtScene {
     return cone;
   }
 
-  private buildCharacters(): void {
-    // 6 Faction leaders at their baselines facing center (0, 0, 0)
-    for (const fid of FACTION_IDS) {
-      const f = this.theme.factions[fid];
-      const rig = new CharacterRig({
-        roleId: fid,
-        primaryColor: f.palette.primary,
-        accentColor: f.palette.accent,
-        skinColor: f.palette.skin,
-        hat: f.avatarProps.hat,
-        hair: f.avatarProps.hair,
-        accessory: f.avatarProps.accessory,
-      });
-      const base = FACTION_BASELINES[fid];
-      rig.root.position.set(base.x, 0, base.z);
-      rig.root.lookAt(0, 0, 0);
-      this.scene.add(rig.root);
-      this.characterRigs.set(fid, rig);
+  /** Snow that builds up over the match, so round 8 does not look like round 1. */
+  private buildSnowBlanket(width: number, depth: number): void {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1024;
+    canvas.height = 768;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    for (let i = 0; i < 260; i += 1) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 768;
+      const rad = 24 + Math.random() * 90;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, "rgba(255,255,255,0.4)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     }
-
-    // Otis P. Lord (GAMESTAT) behind the central CRT cart
-    const g = this.theme.sideline.gamestat;
-    const otis = new CharacterRig({
-      roleId: "GAMESTAT",
-      primaryColor: g.palette.primary,
-      accentColor: g.palette.accent,
-      skinColor: g.palette.skin,
-      hat: g.avatarProps.hat,
-      accessory: g.avatarProps.accessory,
+    this.snowBlanket = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(canvas),
+      transparent: true,
+      opacity: 0.05,
+      depthWrite: false,
     });
-    otis.root.position.set(0, 0, -0.95);
-    otis.root.lookAt(0, 0, 10);
-    this.scene.add(otis.root);
-    this.characterRigs.set("GAMESTAT", otis);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), this.snowBlanket);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.y = 0.008;
+    this.scene.add(mesh);
+  }
+
+  /** Shows which way the wind pushes at the landing spot, not where to aim. */
+  private buildDriftArrow(): void {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -0.1);
+    shape.lineTo(0.62, -0.1);
+    shape.lineTo(0.62, -0.28);
+    shape.lineTo(1, 0);
+    shape.lineTo(0.62, 0.28);
+    shape.lineTo(0.62, 0.1);
+    shape.lineTo(0, 0.1);
+    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat);
+    mesh.rotation.x = -Math.PI / 2;
+    this.driftArrow.add(mesh);
+    this.driftArrow.position.y = 0.07;
+    this.driftArrow.visible = false;
+    this.scene.add(this.driftArrow);
+  }
+
+  private markLanding(point: Vec3, hit: boolean): void {
+    const color = hit ? "#4ade80" : "#fde047";
+    const mark = new MeshKit()
+      .add(new THREE.BoxGeometry(0.75, 0.015, 0.13), color, { rot: [0, Math.PI / 4, 0], ink: 0.03 })
+      .add(new THREE.BoxGeometry(0.75, 0.015, 0.13), color, { rot: [0, -Math.PI / 4, 0], ink: 0 })
+      .build(false);
+    mark.position.set(point.x, 0.05, point.z);
+    this.landingMarks.add(mark);
   }
 
   private buildTargetGroup(
     targetId: string,
     type: PublicMatchState["targets"][number]["type"],
-    colorHex: string,
+    palette: ThemeConfig["factions"][FactionId]["palette"],
     radius: number,
   ): THREE.Group {
     const group = new THREE.Group();
-    const mat = createToonMaterial(colorHex);
-    const accent = createToonMaterial("#f8fafc");
 
     // Comic ground contact shadow under every clothing piece
     const shadow = new THREE.Mesh(
@@ -683,48 +734,28 @@ export class CourtScene {
     group.add(hitProxy);
     this.targetHitProxies.push(hitProxy);
 
-    if (type === "major_city") {
-      // Spread-out winter parka
-      const body = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.55, 0.26, radius * 1.35), mat);
-      body.position.y = 0.13;
-      addInkOutline(body, 1.065);
-      const hood = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.44, 10, 8), accent);
-      hood.position.set(0, 0.22, -radius * 0.55);
-      addInkOutline(hood, 1.075);
-      group.add(body, hood);
-    } else if (type === "minor_city") {
-      // Knit beanie
-      const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(radius * 1.02, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56),
-        mat,
-      );
-      addInkOutline(dome, 1.075);
-      const pom = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), accent);
-      pom.position.y = radius * 0.96;
-      addInkOutline(pom, 1.08);
-      group.add(dome, pom);
-    } else if (type === "silo") {
-      // High-top sneaker
-      const sole = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.96, 0.13, radius * 1.56), accent);
-      sole.position.y = 0.065;
-      const upper = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.88, 0.26, radius * 0.9), mat);
-      upper.position.set(0, 0.24, -radius * 0.2);
-      addInkOutline(sole, 1.075);
-      addInkOutline(upper, 1.075);
-      group.add(sole, upper);
-    } else {
-      // Tennis duffel bag
-      const bag = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, radius * 1.7, 10), mat);
-      bag.rotation.z = Math.PI / 2;
-      bag.position.y = radius * 0.5;
-      addInkOutline(bag, 1.065);
-      group.add(bag);
-    }
+    const prop = buildTargetProp(
+      this.theme.terminology.targetTypes[type].prop,
+      radius,
+      palette.primary,
+      palette.accent,
+    );
+    prop.name = "prop";
+    group.add(prop);
 
     return group;
   }
 
-  public syncState(state: PublicMatchState): void {
+  public syncState(state: PublicMatchState, yourRole: SeatRoleId | null): void {
+    this.yourRole = yourRole;
+    // A skipped or slow playback must not keep pulling the camera around
+    if (this.lastPhase === "SIMULATION_PLAYBACK" && state.phase !== "SIMULATION_PLAYBACK") {
+      this.clearActiveFlights();
+      this.cast.watch(null);
+    }
+    this.lastPhase = state.phase;
+    this.cast.sync(state);
+    if (this.snowBlanket) this.snowBlanket.opacity = 0.03 + (state.snowLevel / 100) * 0.62;
     this.latestPhase = state.phase;
     // Wind & snow sync
     this.currentWindSpeed = Math.hypot(state.wind.x, state.wind.z);
@@ -741,23 +772,6 @@ export class CourtScene {
       this.drawnSnowPatchCount += 1;
     }
 
-    // Sync character moods & Otis's White Beanie
-    for (const fid of FACTION_IDS) {
-      const rig = this.characterRigs.get(fid);
-      if (rig) rig.setMood(state.factions[fid].mood);
-    }
-    const otis = this.characterRigs.get("GAMESTAT");
-    if (otis) {
-      otis.setWhiteBeanie(state.whiteBeanieActive);
-      otis.setMood(
-        state.globalTilt >= 80
-          ? "UNHINGED"
-          : state.globalTilt >= 50
-            ? "ANXIOUS"
-            : "SMUG",
-      );
-    }
-
     // Sync clothing targets (create on first sync, update intact/damage state)
     this.latestTargetsById.clear();
     for (const t of state.targets) {
@@ -765,21 +779,22 @@ export class CourtScene {
       let meshGroup = this.targetMeshes.get(t.id);
       if (!meshGroup) {
         const palette = this.theme.factions[t.ownerId].palette;
-        meshGroup = this.buildTargetGroup(t.id, t.type, palette.primary, t.radius);
+        meshGroup = this.buildTargetGroup(t.id, t.type, palette, t.radius);
         meshGroup.position.set(t.position.x, 0, t.position.z);
         this.scene.add(meshGroup);
         this.targetMeshes.set(t.id, meshGroup);
       }
       const isHovered = this.hoveredTarget?.id === t.id;
       if (!t.intact) {
-        meshGroup.scale.set(1, 0.25, 1);
-        meshGroup.rotation.z = 0.22;
+        meshGroup.scale.set(0.92, 0.3, 0.92);
+        meshGroup.rotation.z = 0;
       } else {
         const dmgRatio = t.hp / Math.max(1, t.maxHp);
         const hoverBoost = isHovered ? 1.12 : 1.0;
         meshGroup.scale.setScalar((0.78 + dmgRatio * 0.22) * hoverBoost);
         meshGroup.rotation.z = 0;
       }
+      this.setScorched(meshGroup, !t.intact);
     }
     if (this.hoveredTarget) {
       this.hoveredTarget = this.latestTargetsById.get(this.hoveredTarget.id) ?? null;
@@ -791,7 +806,19 @@ export class CourtScene {
     );
   }
 
+  private setScorched(group: THREE.Group, scorched: boolean): void {
+    if ((group.userData.scorched ?? false) === scorched) return;
+    group.userData.scorched = scorched;
+    group.getObjectByName("prop")?.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.userData.original ??= o.material;
+      const wasInk = (o.userData.original as THREE.Material).side === THREE.BackSide;
+      o.material = scorched && !wasInk ? this.scorchedMat : (o.userData.original as THREE.Material);
+    });
+  }
+
   private hideAimIndicators(): void {
+    this.driftArrow.visible = false;
     this.aimTube.visible = false;
     this.aimBounceRing.visible = false;
     this.aimMarker.visible = false;
@@ -886,6 +913,11 @@ export class CourtScene {
     if (last) {
       this.aimMarker.position.set(last.x, 0.055, last.z);
       this.aimMarker.visible = true;
+      const wind = Math.hypot(state.wind.x, state.wind.z);
+      this.driftArrow.visible = !includeWind && wind > 0.3;
+      this.driftArrow.position.set(last.x, 0.07, last.z);
+      this.driftArrow.rotation.y = -Math.atan2(state.wind.z, state.wind.x);
+      this.driftArrow.scale.setScalar(0.9 + wind * 0.22);
     }
 
     if (command.warhead === "MIRV_SPREAD") {
@@ -927,10 +959,16 @@ export class CourtScene {
 
   public playVerifiedLobs(entries: readonly VerifiedLobEntry[], focusLobId?: string): void {
     this.clearActiveFlights();
+    this.landingMarks.clear();
     this.playbackElapsed = 0;
+    const ui = this.theme.ui;
+    const label = (key: "impact_direct" | "impact_graze" | "impact_fallout", n: number): string =>
+      ui[key].replace("{n}", String(n));
+    // However big the salvo, it has to fit in the playback window
+    const stagger = Math.min(0.42, 5.4 / Math.max(1, entries.length));
 
     entries.forEach((entry, idx) => {
-      const startDelaySec = idx * 0.42;
+      const startDelaySec = 0.35 + idx * stagger;
       const isFocusEntry = entry.id === focusLobId || (idx === 0 && !focusLobId);
 
       entry.result.flights.forEach((flight, subIdx) => {
@@ -950,21 +988,27 @@ export class CourtScene {
         let impactLabel: string | null = null;
         let impactColor = "#fef08a";
         if (flight.bodyShot) {
-          impactLabel = "BODY SHOT!!";
+          impactLabel = ui.impact_body_shot;
           impactColor = "#ef4444";
         } else if (topHit) {
           impactLabel =
             topHit.classification === "DIRECT"
-              ? `DIRECT! -${topHit.damage}`
+              ? label("impact_direct", topHit.damage)
               : topHit.classification === "GRAZE"
-                ? `GRAZE? -${topHit.damage}`
-                : `FALLOUT -${topHit.damage}`;
+                ? label("impact_graze", topHit.damage)
+                : label("impact_fallout", topHit.damage);
           impactColor = topHit.classification === "DIRECT" ? "#f97316" : "#fde047";
         }
 
         this.activeFlights.push({
           mesh,
           samples: allSamples,
+          shooterId: entry.factionId,
+          hits: flight.targetHits.map((h) => ({
+            ownerId: h.ownerId,
+            big: h.classification === "DIRECT",
+          })),
+          isPrimary: subIdx === 0,
           startDelaySec,
           durationSec: Math.max(0.6, flight.detonationTime),
           detonationPoint: flight.detonationPoint,
@@ -976,6 +1020,8 @@ export class CourtScene {
           impactLabel,
           impactColor,
           isFocus: isFocusEntry && subIdx === 0,
+          isYours: entry.factionId === this.yourRole,
+          swung: false,
           launchedSoundPlayed: false,
           bounceSoundPlayed: false,
           finished: false,
@@ -1017,30 +1063,38 @@ export class CourtScene {
     tiltLevel: number,
     speak = true,
   ): void {
-    const rig = this.characterRigs.get(roleId);
-    if (!rig) return;
-    if (speak) rig.triggerSpeak(2400);
-    const head = rig.getHeadWorldPosition();
-    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(rig.root.quaternion);
-    this.director.focusReaction(head, forward, tiltLevel, 2100);
+    const rig = this.cast.rigFor(roleId);
+    if (speak) rig.speak(2400);
+    this.director.focusReaction(rig.getHeadWorldPosition(), rig.getForward(), tiltLevel, 2100);
+  }
+
+  public spectatorSpeaks(
+    temperament: ThemeConfig["sideline"]["spectators"][number]["temperament"],
+    durationMs = 2600,
+  ): void {
+    this.cast.spectatorSpeaks(temperament, durationMs);
   }
 
   public updateMeltdownEntities(
-    positions: Record<SeatRoleId, [number, number, boolean]>,
+    positions: Record<SeatRoleId, [number, number, boolean, number]>,
     balls: readonly LiveMeltdownBall[],
     yourRole: SeatRoleId | null,
   ): void {
     for (const roleId of [...FACTION_IDS, "GAMESTAT"] as SeatRoleId[]) {
-      const rig = this.characterRigs.get(roleId);
       const pos = positions[roleId];
-      if (!rig || !pos) continue;
-      rig.root.position.x = THREE.MathUtils.lerp(rig.root.position.x, pos[0], 0.45);
-      rig.root.position.z = THREE.MathUtils.lerp(rig.root.position.z, pos[1], 0.45);
-      rig.setEliminated(pos[2]);
-
+      if (!pos) continue;
+      const justHit = pos[3] > (this.lastHits.get(roleId) ?? 0);
+      this.lastHits.set(roleId, pos[3]);
+      if (justHit) this.audio.playBodyShot();
+      this.cast.moveInMeltdown(roleId, pos[0], pos[1], pos[2], justHit);
       if (roleId === yourRole) {
-        this.director.followMeltdownPlayer(rig.root.position);
+        this.director.followMeltdownPlayer(this.cast.rigFor(roleId).root.position);
       }
+    }
+    for (const b of balls) {
+      if (this.seenMeltdownBalls.has(b.id)) continue;
+      this.seenMeltdownBalls.add(b.id);
+      this.cast.throwBall(b.ownerRoleId, b.x + b.vx, b.z + b.vz);
     }
 
     // Sync meltdown dodgeball meshes
@@ -1083,24 +1137,11 @@ export class CourtScene {
     this.targetHitProxies.length = 0;
     this.latestTargetsById.clear();
 
-    for (const fid of FACTION_IDS) {
-      const rig = this.characterRigs.get(fid);
-      const base = FACTION_BASELINES[fid];
-      if (rig) {
-        rig.root.position.set(base.x, 0, base.z);
-        rig.root.lookAt(0, 0, 0);
-        rig.setEliminated(false);
-        rig.setMood("SMUG");
-      }
-    }
-    const otis = this.characterRigs.get("GAMESTAT");
-    if (otis) {
-      otis.root.position.set(0, 0, -0.95);
-      otis.root.lookAt(0, 0, 10);
-      otis.setEliminated(false);
-      otis.setWhiteBeanie(false);
-      otis.setMood("SMUG");
-    }
+    this.cast.reset();
+    this.lastHits.clear();
+    this.seenMeltdownBalls.clear();
+    this.landingMarks.clear();
+    if (this.cartMonitor) this.cartMonitor.visible = true;
     for (const m of this.meltdownBallMeshes) m.visible = false;
   }
 
@@ -1119,9 +1160,7 @@ export class CourtScene {
   public getCharacterHeadScreenPos(
     roleId: SeatRoleId,
   ): { x: number; y: number; visible: boolean } | null {
-    const rig = this.characterRigs.get(roleId);
-    if (!rig) return null;
-    const head = rig.getHeadWorldPosition();
+    const head = this.cast.rigFor(roleId).getHeadWorldPosition();
     return this.projectWorldToScreen(head);
   }
 
@@ -1376,9 +1415,7 @@ export class CourtScene {
   }
 
   private updateCharacters(dt: number): void {
-    for (const rig of this.characterRigs.values()) {
-      rig.update(dt, this.currentWindSpeed);
-    }
+    this.cast.update(dt, this.currentWindSpeed);
   }
 
   private updateFlightPlayback(dt: number): void {
@@ -1388,6 +1425,10 @@ export class CourtScene {
     for (const f of this.activeFlights) {
       if (f.finished) continue;
       const localT = this.playbackElapsed - f.startDelaySec;
+      if (!f.swung && localT > -0.26) {
+        f.swung = true;
+        if (f.isPrimary) this.cast.swing(f.shooterId);
+      }
       if (localT < 0) continue;
 
       if (!f.launchedSoundPlayed) {
@@ -1399,17 +1440,18 @@ export class CourtScene {
       if (localT >= f.durationSec || f.samples.length === 0) {
         f.finished = true;
         f.mesh.visible = false;
+        if (f.isFocus) this.cast.watch(null);
         if (f.isBodyShot) {
           this.audio.playBodyShot();
           this.director.addShake(0.65);
-          if (f.victimRole) {
-            this.characterRigs.get(f.victimRole)?.triggerRecoil();
-          }
+          this.cast.reactToBodyShot(f.shooterId, f.victimRole);
         } else {
           this.audio.playBlast(f.isAirburst);
           this.director.addShake(0.35);
           this.spawnShockwave(f.detonationPoint, f.blastRadius, f.impactColor);
           this.paintBlastScorch(f.detonationPoint.x, f.detonationPoint.z, f.blastRadius);
+          this.cast.reactToImpact(f.shooterId, f.hits);
+          if (f.isYours) this.markLanding(f.detonationPoint, f.hits.length > 0);
         }
         if (f.impactLabel && this.onImpactPopup) {
           this.onImpactPopup({
@@ -1441,6 +1483,7 @@ export class CourtScene {
         }
 
         if (f.isFocus) {
+          this.cast.watch(f.mesh.position);
           this.director.trackBall(
             f.mesh.position,
             new THREE.Vector3(f.detonationPoint.x, 0.5, f.detonationPoint.z),

@@ -7,6 +7,7 @@ import {
   formatDailyShareCard,
   getTodayDailySeed,
 } from "@shared/engine/awards";
+import { getDisputedLob, getInterestedRuling } from "@shared/engine/disputes";
 import type {
   ActiveDisputeState,
   MatchState,
@@ -18,6 +19,7 @@ import {
   type FactionId,
   type ThemeConfig,
 } from "@shared/types/theme";
+import { formatUi } from "../theme/ThemeLoader";
 
 function esc(str: string): string {
   return str
@@ -55,7 +57,7 @@ export function mountTitleModal(
           .toUpperCase()
           .slice(0, 6)
       : "";
-  const defaultRoomCode = urlRoom || "ETA1";
+  const defaultRoomCode = urlRoom || theme.ui.default_room_code;
 
   const cardsHtml = FACTION_IDS.map((fid) => {
     const f = theme.factions[fid];
@@ -141,7 +143,7 @@ export function mountTitleModal(
   const getRoomCode = () =>
     (container.querySelector<HTMLInputElement>("#input-room")?.value ?? defaultRoomCode)
       .trim()
-      .toUpperCase() || "ETA1";
+      .toUpperCase() || theme.ui.default_room_code;
 
   container.querySelector("#btn-play-solo")?.addEventListener("click", () => {
     const playerName = getPlayerName();
@@ -412,6 +414,7 @@ export function mountTutorialModal(
 export function mountDisputeModal(
   container: HTMLElement,
   theme: ThemeConfig,
+  state: PublicMatchState,
   dispute: ActiveDisputeState,
   yourRole: SeatRoleId | null,
   onVote: (ruling: "A" | "B") => void,
@@ -421,36 +424,43 @@ export function mountDisputeModal(
   const filer = theme.factions[dispute.filedBy];
   const isGamestat = yourRole === "GAMESTAT";
 
-  const countA = Object.values(dispute.votes).filter((v) => v === "A").length;
-  const countB = Object.values(dispute.votes).filter((v) => v === "B").length;
+  const lob = getDisputedLob(state, dispute);
+  const accused = lob ? theme.factions[lob.factionId] : null;
+  const wanted =
+    yourRole && !isGamestat ? getInterestedRuling(state, dispute, yourRole) : null;
+  const wantedNote = theme.ui[
+    yourRole === dispute.filedBy ? "dispute_you_filed" : "dispute_you_accused"
+  ];
 
+  const ballotHtml = (side: "A" | "B"): string => {
+    const ruling = side === "A" ? card.rulingA : card.rulingB;
+    const voters = FACTION_IDS.filter((f) => dispute.votes[f] === side)
+      .map(
+        (f) =>
+          `<span class="voter" style="background:${theme.factions[f].palette.primary}">${esc(theme.factions[f].code)}</span>`,
+      )
+      .join("");
+    return `
+      <button class="faction-card ballot ${wanted === side ? "wanted" : ""}" id="vote-${side.toLowerCase()}">
+        <strong>${esc(ruling.label)}</strong>
+        <span class="ballot-effect">${esc(ruling.effectSummary)}</span>
+        ${wanted === side ? `<span class="ballot-wanted">${esc(wantedNote)}</span>` : ""}
+        <span class="voters">${voters}</span>
+      </button>
+    `;
+  };
+
+  // A sheet at the bottom, so the argument itself stays in view
   container.innerHTML = `
-    <div class="modal-backdrop">
-      <div class="crt-panel modal-card" style="max-width:620px;border-color:#facc15;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <span class="badge warn">⚖️ COURTROOM SCRUM — FILED BY ${esc(filer.code)}</span>
-          <span style="font-size:11px;color:#fef08a;">${isGamestat ? "YOUR RULING IS FINAL" : "CAST YOUR VOTE"}</span>
-        </div>
-        <h2 style="color:#fef9c3;">${esc(card.title)}</h2>
-        <p style="font-size:12px;line-height:1.55;color:#e2e8f0;margin:6px 0 12px;">${esc(card.flavor)}</p>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;">
-          <button class="faction-card" id="vote-a" style="border-color:#4ade80;">
-            <div style="color:#4ade80;font-weight:700;margin-bottom:4px;">RULING A (${countA} votes)</div>
-            <div style="font-size:12px;font-weight:700;margin-bottom:6px;">${esc(card.rulingA.label)}</div>
-            <div style="font-size:10px;opacity:0.85;">${esc(card.rulingA.effectSummary)}</div>
-          </button>
-          <button class="faction-card" id="vote-b" style="border-color:#f97316;">
-            <div style="color:#fb923c;font-weight:700;margin-bottom:4px;">RULING B (${countB} votes)</div>
-            <div style="font-size:12px;font-weight:700;margin-bottom:6px;">${esc(card.rulingB.label)}</div>
-            <div style="font-size:10px;opacity:0.85;">${esc(card.rulingB.effectSummary)}</div>
-          </button>
-        </div>
-
-        <div class="footnote-box">
-          <strong>${esc(theme.sideline.tutorialGuide.name)}:</strong> "${esc(card.pemulisComment)}"
-        </div>
+    <div class="dispute-sheet crt-panel">
+      <div class="dispute-head">
+        <span class="badge warn">⚖️ ${esc(formatUi(theme, "dispute_header", { x: filer.code }))}${accused ? ` → ${esc(accused.code)}` : ""}</span>
+        <span>${esc(isGamestat ? theme.ui.dispute_final_prompt : theme.ui.dispute_vote_prompt)}</span>
       </div>
+      <h2>${esc(card.title)}</h2>
+      <p>${esc(card.flavor)}</p>
+      <div class="ballots">${ballotHtml("A")}${ballotHtml("B")}</div>
+      <div class="footnote-box"><strong>${esc(theme.sideline.tutorialGuide.name)}:</strong> "${esc(card.pemulisComment)}"</div>
     </div>
   `;
 
@@ -483,6 +493,11 @@ export function mountDormBoardModal(
     )
     .join("");
 
+  const sourceList = (title: string, items: readonly string[]): string => `
+    <h3 style="color:#fef9c3;font-size:12px;margin:12px 0 4px;">${esc(title)}</h3>
+    <ul class="source-list">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
+  `;
+
   const footnotes = Object.values(theme.meta.footnotes)
     .map((fn) => `<div class="footnote-box">${esc(fn)}</div>`)
     .join("");
@@ -495,7 +510,9 @@ export function mountDormBoardModal(
           <button class="btn ghost" id="btn-close-board">Close</button>
         </div>
         ${flyers}
-        <h3 style="color:#fef9c3;font-size:12px;margin:12px 0 4px;">OFFICIAL BYLAW FOOTNOTES</h3>
+        ${sourceList(theme.ui.board_sources_title, theme.meta.fromTheSource)}
+        ${sourceList(theme.ui.board_invented_title, theme.meta.houseRules)}
+        <h3 style="color:#fef9c3;font-size:12px;margin:12px 0 4px;">${esc(theme.ui.board_footnotes_title)}</h3>
         ${footnotes}
       </div>
     </div>
@@ -537,8 +554,11 @@ export function mountPostMatchModal(
     playerFaction,
   );
 
+  // The same totals that decided the winner
+  const finalOf = (fid: FactionId): number =>
+    state.finalScores?.[fid] ?? state.factions[fid].strategicScore;
   const standingsHtml = [...FACTION_IDS]
-    .sort((a, b) => state.factions[b].strategicScore - state.factions[a].strategicScore)
+    .sort((a, b) => finalOf(b) - finalOf(a))
     .map((fid, rank) => {
       const f = theme.factions[fid];
       const rt = state.factions[fid];
@@ -546,8 +566,8 @@ export function mountPostMatchModal(
         <div class="score-row ${fid === yourRole ? "is-you" : ""}">
           <span class="swatch" style="background:${f.palette.primary}"></span>
           <strong>#${rank + 1} ${esc(f.code)} — ${esc(f.leaderName)}</strong>
-          <span>Score: ${rt.strategicScore}</span>
-          <span>Tilt: ${rt.tilt}%</span>
+          <span>${finalOf(fid)}</span>
+          <span>${esc(theme.terminology.tiltMeterLabel)}: ${rt.tilt}%</span>
         </div>
       `;
     })
@@ -569,20 +589,20 @@ export function mountPostMatchModal(
       <div class="crt-panel modal-card" style="max-width:660px;">
         <span class="badge warn">${esc(ending.subtitle)}</span>
         <h1 style="margin-top:8px;color:#fef08a;">${esc(ending.title)}</h1>
-        <p style="font-size:12px;color:#86efac;margin:0 0 8px;">Winner: <strong>${esc(winnerLabel)}</strong> · Round ${state.round}/${state.maxRounds}</p>
+        <p style="font-size:12px;color:#86efac;margin:0 0 8px;">${esc(theme.ui.winner_label)}: <strong>${esc(winnerLabel)}</strong> · Round ${state.round}/${state.maxRounds}</p>
         <p style="font-size:12px;line-height:1.55;color:#e2e8f0;">${esc(ending.epilogue)}</p>
 
-        <h3 style="font-size:12px;color:#4ade80;margin-top:12px;">FINAL ENDSTAT LEDGER</h3>
+        <h3 style="font-size:12px;color:#4ade80;margin-top:12px;">${esc(theme.ui.standings_title)}</h3>
         <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:12px;">${standingsHtml}</div>
 
-        <h3 style="font-size:12px;color:#facc15;margin-top:12px;">POST-MATCH FOOTNOTE AWARDS</h3>
+        <h3 style="font-size:12px;color:#facc15;margin-top:12px;">${esc(theme.ui.awards_title)}</h3>
         ${awardsHtml}
 
         <pre style="margin:12px 0;padding:10px;background:#020617;border:1px solid #22c55e;border-radius:6px;font-size:11px;white-space:pre-wrap;color:#86efac;">${esc(shareText)}</pre>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;margin-top:12px;">
           <div style="display:flex;gap:8px;">
-            <button class="btn active" id="btn-copy-share">📋 Copy EndStat Share Card</button>
+            <button class="btn active" id="btn-copy-share">📋 Copy share card</button>
             <button class="btn warn" id="btn-post-dorm">📌 ${esc(theme.meta.promoBoardTitle)} ¹⁴</button>
           </div>
           <button class="btn" id="btn-play-again">🎾 Return to Title</button>

@@ -17,6 +17,12 @@ export class CameraDirector {
   private currentLook = new THREE.Vector3(0, 0, 0);
 
   private presetReturnAt = 0;
+  private width = 1;
+  private height = 1;
+  /** Screen area covered by panels, in pixels: top, right, bottom, left. */
+  private readonly insets = new THREE.Vector4();
+  private readonly insetGap = new THREE.Vector4();
+  private readonly desiredInsets = new THREE.Vector4();
   private trauma = 0;
   private dutchRoll = 0;
   private targetDutchRoll = 0;
@@ -24,7 +30,7 @@ export class CameraDirector {
   // User tactical orbit state
   private orbitYaw = 0;
   private orbitPitch = 0.82;
-  private orbitDist = 37.5;
+  private orbitDist = 34;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(45, aspect, 0.1, 240);
@@ -39,8 +45,30 @@ export class CameraDirector {
   }
 
   public resize(width: number, height: number): void {
-    this.camera.aspect = width / Math.max(1, height);
-    this.camera.updateProjectionMatrix();
+    this.width = width;
+    this.height = Math.max(1, height);
+    this.camera.aspect = this.width / this.height;
+    this.applyInsets();
+  }
+
+  /** Keeps the framed shot inside whatever part of the screen is not under a panel. */
+  public setInsets(top: number, right: number, bottom: number, left: number): void {
+    this.desiredInsets.set(top, right, bottom, left);
+  }
+
+  private applyInsets(): void {
+    const { x: top, y: right, z: bottom, w: left } = this.insets;
+    const freeW = Math.max(this.width * 0.4, this.width - left - right);
+    const freeH = Math.max(this.height * 0.4, this.height - top - bottom);
+    const s = Math.min(1, freeW / this.width, freeH / this.height);
+    this.camera.setViewOffset(
+      this.width,
+      this.height,
+      -(left + (freeW - this.width * s) / 2) / s,
+      -(top + (freeH - this.height * s) / 2) / s,
+      this.width / s,
+      this.height / s,
+    );
   }
 
   public orbitBy(deltaX: number, deltaY: number): void {
@@ -80,7 +108,7 @@ export class CameraDirector {
   public resetOverviewAngle(): void {
     this.orbitYaw = 0;
     this.orbitPitch = 0.82;
-    this.orbitDist = 37.5;
+    this.orbitDist = 34;
     this.setOverview();
   }
 
@@ -128,16 +156,17 @@ export class CameraDirector {
     this.activePreset = "COURTROOM_SCRUM";
     this.targetDutchRoll = 0.03;
     this.presetReturnAt = 0;
-    this.desiredPos.set(5.8, 4.2, 6.2);
-    this.desiredLook.set(0, 1.35, 0);
+    this.desiredPos.set(0.6, 4.9, 10.2);
+    this.desiredLook.set(0, 1.1, 0.4);
   }
 
   public followMeltdownPlayer(playerPos: THREE.Vector3): void {
     this.activePreset = "MELTDOWN_CHAOS";
     this.targetDutchRoll = 0.04;
     this.presetReturnAt = 0;
-    this.desiredPos.set(playerPos.x * 0.7, 13.5, playerPos.z + 13.5);
-    this.desiredLook.set(playerPos.x, 1.0, playerPos.z - 2.0);
+    // Lean toward the middle, where the fight is, not the empty snow outside
+    this.desiredPos.set(playerPos.x * 0.6, 13.5, playerPos.z * 0.72 + 14);
+    this.desiredLook.set(playerPos.x * 0.72, 1.0, playerPos.z * 0.72 - 2.5);
   }
 
   public addShake(amount: number): void {
@@ -192,6 +221,12 @@ export class CameraDirector {
       this.trauma = Math.max(0, this.trauma - dt * 1.8);
     }
 
+    if (!this.insets.equals(this.desiredInsets)) {
+      this.insets.lerp(this.desiredInsets, 1 - Math.exp(-7 * dt));
+      this.insetGap.subVectors(this.insets, this.desiredInsets);
+      if (this.insetGap.lengthSq() < 0.5) this.insets.copy(this.desiredInsets);
+      this.applyInsets();
+    }
     this.camera.lookAt(this.currentLook);
 
     this.dutchRoll = THREE.MathUtils.damp(this.dutchRoll, this.targetDutchRoll, 6, dt);

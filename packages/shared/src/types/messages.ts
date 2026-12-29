@@ -105,7 +105,8 @@ export type ServerMessage =
     }
   | {
       type: "MELTDOWN_TICK";
-      positions: Record<SeatRoleId, [number, number, boolean]>;
+      /** x, z, eliminated, hits taken */
+      positions: Record<SeatRoleId, [number, number, boolean, number]>;
       balls: LiveMeltdownBall[];
       deLintDistance: number;
     }
@@ -113,6 +114,7 @@ export type ServerMessage =
       type: "MATCH_ENDED";
       endingId: EndingId;
       winnerFactionId: FactionId | null;
+      finalScores: Record<FactionId, number> | null;
     }
   | {
       type: "ERROR";

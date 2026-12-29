@@ -68,6 +68,8 @@ export interface LobModifiers {
   readonly flatBallActive?: boolean;
   readonly nuclearWinterActive?: boolean;
   readonly doubleYieldActive?: boolean;
+  /** Round-based damage scaling so opening salvos sting instead of cripple. */
+  readonly yieldMultiplier?: number;
 }
 
 export interface BallisticEnvironment {
@@ -164,6 +166,11 @@ export const PHYSICS = {
   KARACHI_GRAZE_MARGIN: 0.5,
   MIRV_AZIMUTH_OFFSETS: [-0.075, 0, 0.075] as const,
   MIRV_SPEED_MULTS: [0.94, 1.0, 1.06] as const,
+  /**
+   * A kid can sidestep a looping lob but not a line drive: a ball only counts as
+   * a body shot before its first bounce and while |vy| <= this * horizontal speed.
+   */
+  BODY_SHOT_MAX_STEEPNESS: 0.5,
 } as const;
 
 function clamp(v: number, min: number, max: number): number {
@@ -268,7 +275,7 @@ export function evaluateBlastDamage(
   const effectiveBlastRadius = PHYSICS.BASE_BLAST_RADIUS[warhead] * radiusMult;
   const thermalMult = modifiers.nuclearWinterActive ? 0.5 : 1.0;
   const yieldMult = modifiers.doubleYieldActive ? 2.0 : 1.0;
-  const totalDamageMult = thermalMult * yieldMult;
+  const totalDamageMult = thermalMult * yieldMult * (modifiers.yieldMultiplier ?? 1.0);
   const lingeringFalloutMultiplier = warhead === "GROUND_BURST_DUD" ? 2.0 : 1.0;
   const airburstBonus = warhead === "AIRBURST_5MT" ? 0.9 : 1.0;
 
@@ -442,7 +449,13 @@ function integrateFlight(
     }
 
     if (!params.stopAtApex) {
-      const hitAvatar = checkAvatarBodyShot({ x: px, y: py, z: pz }, t, params.shooterFactionId, env.players);
+      const isLineDrive =
+        bounceCount === 0 &&
+        !hitNet &&
+        Math.abs(vy) <= PHYSICS.BODY_SHOT_MAX_STEEPNESS * Math.sqrt(vx * vx + vz * vz);
+      const hitAvatar = isLineDrive
+        ? checkAvatarBodyShot({ x: px, y: py, z: pz }, t, params.shooterFactionId, env.players)
+        : null;
       if (hitAvatar) {
         bodyShot = hitAvatar;
         samples.push({ t, position: { x: px, y: py, z: pz }, velocity: { x: vx, y: vy, z: vz } });

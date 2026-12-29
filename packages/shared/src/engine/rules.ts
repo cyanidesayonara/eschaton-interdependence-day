@@ -1,22 +1,20 @@
 // packages/shared/src/engine/rules.ts
 
 import {
-  COURT_BOUNDS,
   COURT_NETS,
-  FACTION_BASELINES,
   createInitialAvatars,
   createInitialTargets,
 } from "../data/courtLayout";
 import {
   ALL_BULLETIN_IDS,
   ALL_HAZARD_IDS,
-  DISPUTE_MECHANICS,
 } from "../data/disputes";
 import type {
+  AppliedTargetDamage,
   CharacterMood,
   FactionRuntimeState,
+  LobOutcome,
   MatchState,
-  MeltdownPlayerState,
   PublicMatchState,
   SeatAssignment,
   SeatRoleId,
@@ -25,7 +23,6 @@ import type {
 import {
   FACTION_IDS,
   type DisputeId,
-  type EndingId,
   type FactionId,
   type ThemeConfig,
 } from "../types/theme";
@@ -36,6 +33,7 @@ import {
   type WarheadType,
   simulateLob,
 } from "./ballistics";
+import { applyTargetDamage, findLobGrievances, pickAutomaticDisputes } from "./disputes";
 
 export const WARHEAD_BALL_COST: Record<WarheadType, number> = {
   STANDARD_5MT: 1,
@@ -53,6 +51,9 @@ const DEFAULT_ARSENALS: Record<FactionId, { balls: number; cap: number }> = {
   faction_06: { balls: 55, cap: 11 }, // SOUTHAF
 };
 
+/** Smallest ball gift that earns a favor. */
+export const FAVOR_MIN_BALLS = 3;
+
 const DEFAULT_PERK_USES: Record<FactionId, number> = {
   faction_01: 1, // Bilateral Ceasefire
   faction_02: 99, // Dead Hand Retaliation (passive trigger)
@@ -61,6 +62,41 @@ const DEFAULT_PERK_USES: Record<FactionId, number> = {
   faction_05: 99, // Spoiler Utility / Rogue Airburst
   faction_06: 1, // Dorm Grudge rival lock
 };
+
+/** Damage scale per round: the Cold War warms up before it goes hot. */
+export const ROUND_YIELD: readonly number[] = [0.5, 0.65, 0.8, 1, 1, 1.1, 1.25, 1.25];
+export function getRoundYield(round: number): number {
+  const idx = Math.max(0, Math.min(ROUND_YIELD.length - 1, round - 1));
+  return ROUND_YIELD[idx] ?? 1;
+}
+
+export const MAX_FACULTY_ALERT = 3;
+export const DISPUTE_FILINGS_PER_MATCH = 2;
+/** Launching at or above this power means your toe crossed the chalk. */
+export const FOOT_FAULT_POWER = 0.92;
+const BOT_FOOT_FAULT_CHANCE = 0.035;
+/** Wind speed (m/s) at which light targets start to roll off their chalk mark. */
+export const WIND_DRIFT_SPEED = 5.5;
+
+/** Damages below this barely move the ratio, so one early hit cannot decide a match. */
+const RATIO_CUSHION = 220;
+
+/**
+ * As in the novel, standing is the ratio of damage inflicted to damage
+ * sustained: 100 is break-even. The cushion and bonuses are ours.
+ */
+export function computeStrategicScore(
+  f: Pick<FactionRuntimeState, "damageDealtTotal" | "damageSustainedTotal" | "scoreBonus">,
+): number {
+  const ratio = (f.damageDealtTotal + RATIO_CUSHION) / (f.damageSustainedTotal + RATIO_CUSHION);
+  return Math.max(0, Math.round(100 * ratio + f.scoreBonus));
+}
+
+/** Raises the faculty alert. Returns true when the faculty finally storm the courts. */
+export function raiseFacultyAlert(state: MatchState, amount = 1): boolean {
+  state.facultyAlert = Math.min(MAX_FACULTY_ALERT, state.facultyAlert + amount);
+  return state.facultyAlert >= MAX_FACULTY_ALERT;
+}
 
 export function clampTilt(v: number): number {
   return Math.max(0, Math.min(100, Math.round(v)));
@@ -121,6 +157,13 @@ export function createInitialMatchState(
       inActiveDispute: false,
       damageTakenThisRound: 0,
       wasAttackedThisRound: false,
+      disputeFilingsLeft: DISPUTE_FILINGS_PER_MATCH,
+      owesFavorTo: null,
+      damageDealtTotal: 0,
+      damageSustainedTotal: 0,
+      scoreBonus: 0,
+      scoreAtRoundStart: 100,
+      tiltAtRoundStart: 0,
     };
   }
 
@@ -161,10 +204,15 @@ export function createInitialMatchState(
     lastRoundResults: [],
     pendingDisputeQueue: [],
     activeDispute: null,
+    disputeReturnPhase: "AUDIT",
+    ruledDisputeKeys: [],
+    facultyAlert: 0,
+    meltdownPending: false,
     meltdown: null,
     chatLog: [],
     endingId: null,
     winnerFactionId: null,
+    finalScores: null,
   };
 }
 
@@ -180,12 +228,7 @@ export function startNewRound(
   state.queuedLobs = [];
   state.lastRoundResults = [];
   state.pendingDisputeQueue = [];
-  state.doubleYieldActive = false;
   state.commsScrambledBetweenSuperpowers = false;
-
-  if (state.nuclearWinterRoundsLeft > 0) {
-    state.nuclearWinterRoundsLeft -= 1;
-  }
 
   // Advance snow & add melting snow patches as Interdependence Day worsens
   state.snowLevel = Math.min(100, state.snowLevel + 10 + Math.floor(rng() * 10));
@@ -199,18 +242,30 @@ export function startNewRound(
     });
   }
 
+  // Everyone gets a breath between rounds
+  if (state.round > 1) state.globalTilt = clampTilt(state.globalTilt - 4);
+
   // Roll Court Hazard & EndStat Bulletin
   const hazardIdx = Math.floor(rng() * ALL_HAZARD_IDS.length);
   const bulletinIdx = Math.floor(rng() * ALL_BULLETIN_IDS.length);
   state.activeHazardId = ALL_HAZARD_IDS[hazardIdx] ?? null;
   state.activeBulletinId = ALL_BULLETIN_IDS[bulletinIdx] ?? null;
 
-  // Roll wind vector (amplified during Crosswind Squall)
-  const windMag =
-    state.activeHazardId === "hazard_crosswind_squall"
-      ? 8.5 + rng() * 4.5
-      : 1.5 + rng() * 5.0;
-  const windAngle = rng() * Math.PI * 2;
+  // Wind shifts gradually, so what a player learned last round still helps this
+  // round. Only a Crosswind Squall may break the pattern.
+  const prevMag = Math.hypot(state.wind.x, state.wind.z);
+  let windMag: number;
+  let windAngle: number;
+  if (state.round === 1) {
+    windMag = 1.5 + rng() * 3.0;
+    windAngle = rng() * Math.PI * 2;
+  } else {
+    windMag = Math.max(1.2, Math.min(6.2, prevMag + (rng() - 0.45) * 2.4));
+    windAngle = Math.atan2(state.wind.z, state.wind.x) + (rng() - 0.5) * 1.1;
+  }
+  if (state.activeHazardId === "hazard_crosswind_squall") {
+    windMag = Math.max(7.5, windMag + 4.0);
+  }
   state.wind = {
     x: Number((Math.cos(windAngle) * windMag).toFixed(2)),
     y: 0,
@@ -245,7 +300,9 @@ export function startNewRound(
     f.damageTakenThisRound = 0;
     f.wasAttackedThisRound = false;
     f.perkActiveThisRound = false;
-    f.inActiveDispute = false;
+    f.owesFavorTo = null;
+    f.scoreAtRoundStart = f.strategicScore;
+    f.tiltAtRoundStart = f.tilt;
 
     // Launch Cap calculation (+4 for SOVWAR Dead Hand, unlimited during SPASEX)
     let cap = f.baseLaunchCap;
@@ -260,6 +317,7 @@ export function startNewRound(
     f.absorbedHeavyDamageLastRound = false;
   }
   state.whiteBeanieActive = anyActiveCeasefire;
+  state.spasexActive = false;
 
   // Apply lingering fallout tick on damaged targets
   for (const t of state.targets) {
@@ -349,6 +407,7 @@ export function activateFactionPerk(
   if (factionId === "faction_04") {
     f.perkUsesRemaining -= 1;
     f.perkActiveThisRound = true;
+    f.disputeFilingsLeft += 1;
     return { ok: true };
   }
 
@@ -380,6 +439,8 @@ export function executeBallTrade(
   to.ballsRemaining += amount;
   to.tilt = clampTilt(to.tilt - Math.min(8, amount * 2));
   to.mood = deriveMood(to.tilt, to.damageTakenThisRound > 0);
+  // A gift of ammunition buys goodwill: hold fire this round, and a friendly vote.
+  if (amount >= FAVOR_MIN_BALLS) to.owesFavorTo = senderId;
 
   return { ok: true, amount };
 }
@@ -444,9 +505,8 @@ export function resolveLobPhase(
   rng: () => number,
 ): {
   entries: VerifiedLobEntry[];
-  triggeredDisputes: { cardId: DisputeId; filedBy: FactionId; referenceLobId: string }[];
+  triggeredDisputes: MatchState["pendingDisputeQueue"];
   meltdownTriggered: boolean;
-  facultyShutdownTriggered: boolean;
 } {
   const env = buildBallisticEnvironment(state);
   const entries: VerifiedLobEntry[] = [];
@@ -459,7 +519,8 @@ export function resolveLobPhase(
   let amnatBombedSovwar = false;
   let sovwarBombedAmnat = false;
   let ceasefireBroken = false;
-  let facultyShutdownTriggered = false;
+  let facultyRaid = false;
+  const yieldMultiplier = getRoundYield(state.round);
 
   // Otis Umbrella Typo: pick one lucky strike for 2x yield if active
   const doubleYieldIdx =
@@ -482,15 +543,27 @@ export function resolveLobPhase(
       flatBallActive: state.activeHazardId === "hazard_flat_bucket",
       nuclearWinterActive: state.nuclearWinterRoundsLeft > 0,
       doubleYieldActive: idx === doubleYieldIdx,
+      yieldMultiplier,
     };
 
     const result = simulateLob(queued.command, env, modifiers);
-    entries.push({
+    const footFault =
+      queued.command.power >= FOOT_FAULT_POWER ||
+      (state.seats[queued.factionId].isBot && rng() < BOT_FOOT_FAULT_CHANCE);
+    const outcome: LobOutcome = {
+      applied: [],
+      footFault,
+      windDriftTargetId: null,
+      voided: false,
+    };
+    const entry: VerifiedLobEntry = {
       id: queued.id,
       factionId: queued.factionId,
       command: queued.command,
       result,
-    });
+      outcome,
+    };
+    entries.push(entry);
 
     // Body Shot handling (The Taboo Shot / SOVWAR Hair-Trigger Escalation)
     if (result.bodyShot) {
@@ -502,16 +575,15 @@ export function resolveLobPhase(
       } else {
         victim.tilt = clampTilt(victim.tilt + 35);
       }
-      state.globalTilt = clampTilt(state.globalTilt + 20);
+      state.globalTilt = clampTilt(state.globalTilt + 15);
       triggeredDisputes.push({
         cardId: "dispute_player_gear",
         filedBy: victim.factionId,
         referenceLobId: queued.id,
       });
 
-      if (state.activeHazardId === "hazard_faculty_footsteps") {
-        facultyShutdownTriggered = true;
-      }
+      const nearGate = state.activeHazardId === "hazard_faculty_footsteps";
+      if (raiseFacultyAlert(state, nearGate ? 2 : 1)) facultyRaid = true;
     }
 
     // Apply target damage
@@ -531,34 +603,42 @@ export function resolveLobPhase(
         });
       }
 
-      target.hp = Math.max(0, target.hp - hit.damage);
-      if (hit.lingeringFalloutMultiplier > 1) {
-        target.lingeringFalloutRounds += 2;
-      } else if (state.nuclearWinterRoundsLeft > 0) {
-        target.lingeringFalloutRounds += 1;
-      }
+      const applied: AppliedTargetDamage = {
+        targetId: target.id,
+        ownerId: target.ownerId,
+        classification: hit.classification,
+        damage: 0,
+        victimTiltGain: 0,
+        falloutAdded: 0,
+      };
+      outcome.applied.push(applied);
+      applyTargetDamage(state, entry, applied, hit.damage);
 
-      if (target.hp <= 0) {
-        target.intact = false;
-      }
+      if (hit.lingeringFalloutMultiplier > 1) applied.falloutAdded += 2;
+      else if (state.nuclearWinterRoundsLeft > 0) applied.falloutAdded += 1;
+      target.lingeringFalloutRounds += applied.falloutAdded;
 
-      victim.damageTakenThisRound += hit.damage;
       victim.wasAttackedThisRound = true;
 
       // AMNAT Performance Anxiety on major city hit
       if (victim.factionId === "faction_01" && target.type === "major_city") {
         victim.reticleJitterActive = true;
       }
+      if (
+        target.type === "minor_city" &&
+        hit.classification !== "DIRECT" &&
+        shooter.factionId !== victim.factionId &&
+        Math.hypot(state.wind.x, state.wind.z) >= WIND_DRIFT_SPEED
+      ) {
+        outcome.windDriftTargetId = target.id;
+      }
 
-      // Strategic Score award (no points for hitting own territory)
       if (shooter.factionId !== victim.factionId) {
-        shooter.strategicScore += Math.round(hit.damage * 0.5);
-        victim.strategicScore = Math.max(0, victim.strategicScore - Math.round(hit.damage * 0.35));
-        victim.tilt = clampTilt(victim.tilt + Math.round(hit.damage * 0.075));
-        if (!target.intact && target.type === "major_city") {
-          state.globalTilt = clampTilt(state.globalTilt + 2);
+        if (!target.intact) {
+          state.globalTilt = clampTilt(
+            state.globalTilt + (target.type === "major_city" ? 5 : 3),
+          );
         }
-
         if (shooter.factionId === "faction_01" && victim.factionId === "faction_02") {
           amnatBombedSovwar = true;
         }
@@ -568,16 +648,13 @@ export function resolveLobPhase(
       }
     }
 
-    // Queue non-body-shot dispute triggers (Karachi graze, Dead & Bald Dud)
-    for (const dId of result.disputeTriggers) {
-      if (dId !== "dispute_player_gear") {
-        const defender = result.allTargetHits[0]?.ownerId ?? queued.factionId;
-        triggeredDisputes.push({
-          cardId: dId,
-          filedBy: defender,
-          referenceLobId: queued.id,
-        });
-      }
+    // Anything arguable about a lob that actually hurt someone else
+    for (const g of findLobGrievances(entry)) {
+      triggeredDisputes.push({
+        cardId: g.cardId,
+        filedBy: g.filedBy,
+        referenceLobId: entry.id,
+      });
     }
   });
 
@@ -590,10 +667,16 @@ export function resolveLobPhase(
     });
   }
 
+  // One-round effects have now had their round
+  state.doubleYieldActive = false;
+  if (state.nuclearWinterRoundsLeft > 0) state.nuclearWinterRoundsLeft -= 1;
+  for (const fid of FACTION_IDS) state.factions[fid].inActiveDispute = false;
+
   // IRLIBSYR Spoiler Utility: +25% bonus score if superpowers bombed each other or ceasefire broke
   if ((amnatBombedSovwar && sovwarBombedAmnat) || ceasefireBroken) {
     const irlib = state.factions.faction_05;
-    irlib.strategicScore += Math.max(15, Math.round(irlib.strategicScore * 0.25));
+    irlib.scoreBonus += 12;
+    irlib.strategicScore = computeStrategicScore(irlib);
   }
 
   // Bulletin Albania check: SOVWAR loses score if < 2 balls launched
@@ -601,10 +684,9 @@ export function resolveLobPhase(
     state.activeBulletinId === "bulletin_albania" &&
     state.factions.faction_02.ballsLaunchedThisRound < 2
   ) {
-    state.factions.faction_02.strategicScore = Math.max(
-      0,
-      state.factions.faction_02.strategicScore - 20,
-    );
+    const sovwar = state.factions.faction_02;
+    sovwar.scoreBonus -= 20;
+    sovwar.strategicScore = computeStrategicScore(sovwar);
   }
 
   // Post-round neurosis checks & mood updates
@@ -633,333 +715,19 @@ export function resolveLobPhase(
 
   // Check Meltdown condition
   const anyFactionMaxTilt = FACTION_IDS.some((fid) => state.factions[fid].tilt >= 100);
-  const meltdownTriggered = state.globalTilt >= 100 || anyFactionMaxTilt;
+  const meltdownTriggered =
+    state.globalTilt >= 100 || anyFactionMaxTilt || facultyRaid;
 
-  const cappedDisputes = triggeredDisputes.slice(0, 2); // Cap at 2 disputes/round for snappy pacing
+  const cappedDisputes = pickAutomaticDisputes(state, triggeredDisputes, rng);
   state.lastRoundResults = entries;
   state.pendingDisputeQueue = cappedDisputes;
+  state.meltdownPending = meltdownTriggered;
 
   return {
     entries,
     triggeredDisputes: cappedDisputes,
     meltdownTriggered,
-    facultyShutdownTriggered,
   };
-}
-
-export function openDispute(
-  state: MatchState,
-  cardId: DisputeId,
-  filedBy: FactionId,
-  nowMs: number,
-  durationMs = 15000,
-  referenceLobId?: string,
-): { facultyShutdown: boolean } {
-  state.factions[filedBy].inActiveDispute = true;
-
-  // INDPAK Neurosis: Map-Territory Blindness (+10% Tilt to everyone else)
-  if (filedBy === "faction_04") {
-    for (const fid of FACTION_IDS) {
-      if (fid !== "faction_04") {
-        const bonus = fid === "faction_02" ? 13 : 10; // SOVWAR +25% dispute tilt
-        state.factions[fid].tilt = clampTilt(state.factions[fid].tilt + bonus);
-      }
-    }
-  }
-
-  const votes: Partial<Record<FactionId, "A" | "B">> = {};
-  // SOUTHAF Bunker Mentality auto-votes Maximum Chaos
-  if (state.factions.faction_06.bunkerMentalityActive) {
-    votes.faction_06 = DISPUTE_MECHANICS[cardId].chaosRuling;
-  }
-
-  state.activeDispute = {
-    id: cardId,
-    filedBy,
-    referenceLobId,
-    votes,
-    endsAt: nowMs + durationMs,
-  };
-
-  const facultyShutdown =
-    state.activeHazardId === "hazard_faculty_footsteps" && state.globalTilt >= 65;
-
-  return { facultyShutdown };
-}
-
-export function castDisputeVote(
-  state: MatchState,
-  voterRole: SeatRoleId,
-  ruling: "A" | "B",
-): boolean {
-  if (!state.activeDispute) return false;
-  if (voterRole === "GAMESTAT") {
-    state.activeDispute.gamestatRuling = ruling;
-    return true;
-  }
-  state.activeDispute.votes[voterRole] = ruling;
-  return true;
-}
-
-export function resolveActiveDispute(state: MatchState): {
-  cardId: DisputeId;
-  ruling: "A" | "B";
-  tiltDeltas: Partial<Record<FactionId, number>>;
-  globalTiltDelta: number;
-  meltdownTriggered: boolean;
-} | null {
-  const dispute = state.activeDispute;
-  if (!dispute) return null;
-
-  // Human GAMESTAT overrides table vote; otherwise tally votes with REDCHI -1 penalty
-  let ruling: "A" | "B";
-  if (dispute.gamestatRuling) {
-    ruling = dispute.gamestatRuling;
-  } else {
-    let scoreA = 0;
-    let scoreB = 0;
-    for (const fid of FACTION_IDS) {
-      const vote = dispute.votes[fid];
-      if (!vote) continue;
-      // REDCHI Zero Diplomatic Clout: -1 vote weight (counts as 0 instead of 1)
-      const weight = fid === "faction_03" ? 0 : 1;
-      if (vote === "A") scoreA += weight;
-      else scoreB += weight;
-    }
-    ruling = scoreB > scoreA ? "B" : "A";
-  }
-
-  const tiltDeltas: Partial<Record<FactionId, number>> = {};
-  let globalTiltDelta = 0;
-
-  const addFactionTilt = (fid: FactionId, amount: number) => {
-    const mult = fid === "faction_02" && amount > 0 ? 1.25 : 1.0; // SOVWAR Hair-Trigger
-    const delta = Math.round(amount * mult);
-    state.factions[fid].tilt = clampTilt(state.factions[fid].tilt + delta);
-    tiltDeltas[fid] = (tiltDeltas[fid] ?? 0) + delta;
-  };
-
-  switch (dispute.id) {
-    case "dispute_snow_winter":
-      if (ruling === "A") {
-        addFactionTilt(dispute.filedBy, 15);
-      } else {
-        state.nuclearWinterRoundsLeft = 2;
-        globalTiltDelta += 20;
-      }
-      break;
-    case "dispute_karachi_graze":
-      if (ruling === "A") {
-        addFactionTilt(dispute.filedBy, 20);
-      } else {
-        // Refund 60% of graze damage as goodwill score adjustment
-        state.factions[dispute.filedBy].strategicScore += 15;
-        globalTiltDelta += 8;
-      }
-      break;
-    case "dispute_player_gear":
-      if (ruling === "A") {
-        // Fine attacker 5 balls if identifiable from lastRoundResults
-        const lob = state.lastRoundResults.find((l) => l.id === dispute.referenceLobId);
-        if (lob) {
-          state.factions[lob.factionId].ballsRemaining = Math.max(
-            0,
-            state.factions[lob.factionId].ballsRemaining - 5,
-          );
-        }
-      } else {
-        globalTiltDelta += 25;
-      }
-      break;
-    case "dispute_wind_drift":
-      if (ruling === "A") {
-        globalTiltDelta += 8;
-      } else {
-        const lob = state.lastRoundResults.find((l) => l.id === dispute.referenceLobId);
-        if (lob) state.factions[lob.factionId].ballsRemaining += 1;
-      }
-      break;
-    case "dispute_foot_fault":
-      if (ruling === "A") {
-        const lob = state.lastRoundResults.find((l) => l.id === dispute.referenceLobId);
-        if (lob) {
-          state.factions[lob.factionId].ballsRemaining = Math.max(
-            0,
-            state.factions[lob.factionId].ballsRemaining - 1,
-          );
-        }
-      } else {
-        addFactionTilt(dispute.filedBy, 10);
-      }
-      break;
-    case "dispute_bald_dud":
-      if (ruling === "B") {
-        // Apply extra lingering fallout to nearest target
-        const t = state.targets.find((x) => x.ownerId === dispute.filedBy && x.intact);
-        if (t) t.lingeringFalloutRounds += 2;
-      }
-      break;
-    case "dispute_white_beanie":
-      if (ruling === "A") {
-        const lob = state.lastRoundResults.find((l) => l.id === dispute.referenceLobId);
-        if (lob) {
-          state.factions[lob.factionId].ballsRemaining = Math.max(
-            0,
-            state.factions[lob.factionId].ballsRemaining - 4,
-          );
-        }
-      } else {
-        state.whiteBeanieActive = false;
-        state.spasexActive = true;
-        for (const fid of FACTION_IDS) {
-          state.factions[fid].ceasefireWith = null;
-          state.factions[fid].ceasefireRoundsLeft = 0;
-          state.factions[fid].baseLaunchCap += 4;
-        }
-        globalTiltDelta += 18;
-      }
-      break;
-    case "dispute_umbrella_typo":
-      if (ruling === "A") {
-        globalTiltDelta -= 10;
-      } else {
-        state.doubleYieldActive = true;
-        globalTiltDelta += 15;
-      }
-      break;
-  }
-
-  state.globalTilt = clampTilt(state.globalTilt + globalTiltDelta);
-  state.activeDispute = null;
-
-  for (const fid of FACTION_IDS) {
-    state.factions[fid].mood = deriveMood(
-      state.factions[fid].tilt,
-      state.factions[fid].damageTakenThisRound > 0,
-    );
-  }
-
-  const meltdownTriggered =
-    state.globalTilt >= 100 ||
-    FACTION_IDS.some((fid) => state.factions[fid].tilt >= 100);
-
-  return {
-    cardId: dispute.id,
-    ruling,
-    tiltDeltas,
-    globalTiltDelta,
-    meltdownTriggered,
-  };
-}
-
-export function initializeMeltdown(state: MatchState, nowMs: number, durationMs = 20000): void {
-  const players = {} as Record<SeatRoleId, MeltdownPlayerState>;
-
-  for (const fid of FACTION_IDS) {
-    const pos = FACTION_BASELINES[fid];
-    players[fid] = {
-      roleId: fid,
-      x: pos.x,
-      z: pos.z,
-      vx: 0,
-      vz: 0,
-      hitsTaken: 0,
-      eliminated: false,
-      cooldownUntil: 0,
-    };
-  }
-
-  players.GAMESTAT = {
-    roleId: "GAMESTAT",
-    x: COURT_BOUNDS.GAMESTAT_CART_POS.x,
-    z: COURT_BOUNDS.GAMESTAT_CART_POS.z,
-    vx: 0,
-    vz: 0,
-    hitsTaken: 0,
-    eliminated: false,
-    cooldownUntil: 0,
-  };
-
-  const startDist =
-    state.activeHazardId === "hazard_faculty_footsteps" ? 65 : 100;
-
-  state.phase = "MELTDOWN";
-  state.phaseEndsAt = nowMs + durationMs;
-  state.meltdown = {
-    startedAt: nowMs,
-    endsAt: nowMs + durationMs,
-    deLintDistance: startDist,
-    players,
-    balls: [],
-  };
-}
-
-export function computeDeLintDistance(state: MatchState, nowMs: number): number {
-  const m = state.meltdown;
-  if (!m) return 100;
-  const startDist =
-    state.activeHazardId === "hazard_faculty_footsteps" ? 65 : 100;
-  const duration = Math.max(1, m.endsAt - m.startedAt);
-  const elapsedFrac = Math.max(0, Math.min(1, (nowMs - m.startedAt) / duration));
-  return Math.max(0, Math.round(startDist - elapsedFrac * 85));
-}
-
-export function evaluateMatchEnding(
-  state: MatchState,
-  forcedFacultyShutdown = false,
-): { endingId: EndingId; winnerFactionId: FactionId | null } {
-  if (forcedFacultyShutdown) {
-    state.endingId = "faculty_shutdown";
-    state.winnerFactionId = null;
-    return { endingId: "faculty_shutdown", winnerFactionId: null };
-  }
-
-  if (state.meltdown) {
-    const survivors = FACTION_IDS.filter(
-      (fid) => !state.meltdown!.players[fid].eliminated,
-    );
-    if (survivors.length === 1) {
-      const winner = survivors[0] ?? null;
-      state.endingId = "meltdown_survivor";
-      state.winnerFactionId = winner;
-      return { endingId: "meltdown_survivor", winnerFactionId: winner };
-    }
-    if (state.meltdown.deLintDistance <= 0) {
-      state.endingId = "faculty_shutdown";
-      state.winnerFactionId = null;
-      return { endingId: "faculty_shutdown", winnerFactionId: null };
-    }
-    // Highest remaining HP/lowest hits among survivors
-    const ranked = [...survivors].sort((a, b) => {
-      const pa = state.meltdown!.players[a];
-      const pb = state.meltdown!.players[b];
-      if (pa.hitsTaken !== pb.hitsTaken) return pa.hitsTaken - pb.hitsTaken;
-      return state.factions[b].strategicScore - state.factions[a].strategicScore;
-    });
-    const winner = ranked[0] ?? null;
-    state.endingId = "meltdown_survivor";
-    state.winnerFactionId = winner;
-    return { endingId: "meltdown_survivor", winnerFactionId: winner };
-  }
-
-  // Standard Round 8 scoring: Strategic Score + intact target HP bonus
-  const scores = FACTION_IDS.map((fid) => {
-    const intactHp = state.targets
-      .filter((t) => t.ownerId === fid && t.intact)
-      .reduce((sum, t) => sum + t.hp, 0);
-    return {
-      fid,
-      total: state.factions[fid].strategicScore + Math.round(intactHp * 0.4),
-    };
-  }).sort((a, b) => b.total - a.total);
-
-  const winner = scores[0]?.fid ?? "faction_01";
-  const endingId: EndingId =
-    state.nuclearWinterRoundsLeft > 0 ? "nuclear_winter_gambit" : "strategic_victory";
-
-  state.endingId = endingId;
-  state.winnerFactionId = winner;
-  return { endingId, winnerFactionId: winner };
 }
 
 /**

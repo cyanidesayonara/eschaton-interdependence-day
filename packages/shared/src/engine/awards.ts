@@ -23,6 +23,10 @@ export function createMatchStatsTracker(): MatchStatsTracker {
   };
 }
 
+function fill(template: string, n: number): string {
+  return template.replace("{n}", String(n));
+}
+
 export interface FootnoteAward {
   readonly footnoteNum: number;
   readonly id: string;
@@ -64,10 +68,10 @@ export function computeFootnoteAwards(
     awards.push({
       footnoteNum: fn++,
       id: "award_rules_lawyer",
-      title: `Full ${theme.sideline.tutorialGuide.name.split(" ").pop() ?? "Bylaw"}`,
+      title: theme.ui.award_lawyer_title,
       recipientCode: info.code,
       recipientName: info.name,
-      description: `Bogged down the court with ${maxDisputes} formal Rules Dispute${maxDisputes > 1 ? "s" : ""}.`,
+      description: fill(theme.ui.award_lawyer_text, maxDisputes),
     });
   }
 
@@ -86,10 +90,10 @@ export function computeFootnoteAwards(
     awards.push({
       footnoteNum: fn++,
       id: "award_apparatus_hazard",
-      title: "Apparatus Hazard",
+      title: theme.ui.award_body_shot_title,
       recipientCode: info.code,
       recipientName: info.name,
-      description: `Ignored Bylaw §1 and pegged a human player ${maxBody} time${maxBody > 1 ? "s" : ""}.`,
+      description: fill(theme.ui.award_body_shot_text, maxBody),
     });
   }
 
@@ -102,10 +106,10 @@ export function computeFootnoteAwards(
     awards.push({
       footnoteNum: fn++,
       id: "award_most_unhinged",
-      title: "Baseline Boil-Over",
+      title: theme.ui.award_tilt_title,
       recipientCode: info.code,
       recipientName: info.name,
-      description: `Peaked at ${state.factions[highestTiltFaction].tilt}% ${theme.terminology.tiltMeterLabel} in sub-freezing sleet.`,
+      description: fill(theme.ui.award_tilt_text, state.factions[highestTiltFaction].tilt),
     });
   }
 
@@ -118,10 +122,10 @@ export function computeFootnoteAwards(
     awards.push({
       footnoteNum: fn++,
       id: "award_quiet_kids",
-      title: "Cold Trigonometry",
+      title: theme.ui.award_quiet_title,
       recipientCode: info.code,
       recipientName: info.name,
-      description: "Won the match without sending a single diplomatic chat message.",
+      description: theme.ui.award_quiet_text,
     });
   }
 
@@ -134,10 +138,10 @@ export function computeFootnoteAwards(
     awards.push({
       footnoteNum: fn++,
       id: "award_hoarder",
-      title: "Unused Deterrent",
+      title: theme.ui.award_hoarder_title,
       recipientCode: info.code,
       recipientName: info.name,
-      description: `Ended the match still clutching ${state.factions[topHoarder].ballsRemaining} unthrown ${theme.terminology.ammoUnitPlural.toLowerCase()}.`,
+      description: fill(theme.ui.award_hoarder_text, state.factions[topHoarder].ballsRemaining),
     });
   }
 
@@ -169,9 +173,7 @@ export function formatDailyShareCard(
     : "NONE";
 
   const outcomeLine =
-    state.endingId === "faculty_shutdown"
-      ? `🚨 ${theme.sideline.facultyThreat.name} Shut Down the Courts`
-      : state.winnerFactionId && state.winnerFactionId === playerFactionId
+    state.winnerFactionId && state.winnerFactionId === playerFactionId
         ? `🏆 Victory as ${playerCode} (Round ${state.round}/${state.maxRounds})`
         : `🎾 Played ${playerCode} · Winner: ${winnerCode} (Round ${state.round}/${state.maxRounds})`;
 
@@ -186,14 +188,14 @@ export function formatDailyShareCard(
   }).join("");
 
   const snowTag = stats.nuclearWinterRuled
-    ? "❄️ Snow Ruled Nuclear Winter"
-    : `🌨️ Snow ${state.snowLevel}% (Map Only)`;
+    ? `❄️ ${theme.ui.share_snow_ruled}`
+    : `🌨️ ${fill(theme.ui.share_snow_map, state.snowLevel)}`;
   const tiltTag = stats.meltdownOccurred
-    ? "💥 Magic Circle Shattered"
-    : `🌡️ Peak Tilt ${state.globalTilt}%`;
+    ? `💥 ${theme.ui.share_meltdown}`
+    : `🌡️ ${theme.terminology.tiltMeterLabel} ${state.globalTilt}%`;
 
   const scoreLine = playerFactionId
-    ? `📊 Score: ${state.factions[playerFactionId].strategicScore} | Balls Left: ${state.factions[playerFactionId].ballsRemaining}`
+    ? `📊 Score: ${state.finalScores?.[playerFactionId] ?? state.factions[playerFactionId].strategicScore} | Balls Left: ${state.factions[playerFactionId].ballsRemaining}`
     : `🖥️ Adjudicated as ${theme.terminology.refereeTitle}`;
 
   return [

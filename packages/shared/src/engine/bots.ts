@@ -14,7 +14,11 @@ import {
   type Vec3,
   type WarheadType,
 } from "./ballistics";
+import { getInterestedRuling } from "./disputes";
 import { WARHEAD_BALL_COST } from "./rules";
+
+/** Running count of lobs bots have already committed against each faction this round. */
+export type BotAttention = Partial<Record<FactionId, number>>;
 
 export interface BotPersonality {
   readonly aggression: number; // 0..1
@@ -43,8 +47,8 @@ export const BOT_PERSONALITIES: Record<FactionId, BotPersonality> = {
   },
   faction_03: {
     // REDCHI — Unnamed 13-Year-Olds (cold, surgical precision)
-    aggression: 0.65,
-    windSkill: 0.92,
+    aggression: 0.52,
+    windSkill: 0.8,
     chaosBias: 0.25,
     bodyShotChance: 0.02,
     preferredWarheads: ["STANDARD_5MT", "AIRBURST_5MT"],
@@ -67,8 +71,8 @@ export const BOT_PERSONALITIES: Record<FactionId, BotPersonality> = {
   },
   faction_06: {
     // SOUTHAF — Josh Gopnik (patient grudge-holder)
-    aggression: 0.45,
-    windSkill: 0.84,
+    aggression: 0.7,
+    windSkill: 0.9,
     chaosBias: 0.35,
     bodyShotChance: 0.03,
     preferredWarheads: ["STANDARD_5MT"],
@@ -164,6 +168,7 @@ export function chooseBotLobs(
   state: MatchState,
   factionId: FactionId,
   rng: () => number,
+  attention: BotAttention = {},
 ): LobCommand[] {
   const f = state.factions[factionId];
   const personality = BOT_PERSONALITIES[factionId];
@@ -174,16 +179,18 @@ export function chooseBotLobs(
   };
 
   // SOUTHAF stays peaceful early unless Bunker Mentality triggered or Rival attacked
-  if (factionId === "faction_06" && f.isNeutral && state.round <= 2 && rng() < 0.65) {
+  if (factionId === "faction_06" && f.isNeutral && state.round <= 2 && rng() < 0.5) {
     return [];
   }
 
-  // Filter valid enemy targets (respecting ceasefires unless IRLIBSYR chaos)
+  // The chaos agent sometimes "forgets" about the ceasefire
+  const breaksTruce = factionId === "faction_05" && rng() < 0.35;
   const enemyTargets = state.targets.filter(
     (t) =>
       t.intact &&
       t.ownerId !== factionId &&
-      (t.ownerId !== f.ceasefireWith || !state.whiteBeanieActive),
+      t.ownerId !== f.owesFavorTo &&
+      (breaksTruce || t.ownerId !== f.ceasefireWith || !state.whiteBeanieActive),
   );
   if (enemyTargets.length === 0) return [];
 
@@ -207,7 +214,7 @@ export function chooseBotLobs(
   // IRLIBSYR Taboo Body Shot check when global tilt is climbing
   if (
     factionId === "faction_05" &&
-    state.round >= 2 &&
+    state.round >= 4 &&
     rng() < personality.bodyShotChance + state.globalTilt * 0.002 &&
     spent + 1 <= desiredBallSpend
   ) {
@@ -221,9 +228,10 @@ export function chooseBotLobs(
         shooterFactionId: factionId,
         origin,
         azimuth: Math.atan2(dx, -dz),
-        elevation: 0.14,
-        power: 0.72,
-        topspin: 0.2,
+        // Fast and flat: drop just enough to arrive at shoulder height
+        elevation: 0.02 + Math.hypot(dx, dz) * 0.0085,
+        power: 0.88,
+        topspin: 0,
         sidespin: 0,
         warhead: "STANDARD_5MT",
       });
@@ -242,7 +250,7 @@ export function chooseBotLobs(
     const cost = WARHEAD_BALL_COST[warhead];
     if (spent + cost > desiredBallSpend) {
       if (spent + 1 <= desiredBallSpend) {
-        const chosenTarget = pickWeightedTarget(state, factionId, enemyTargets, rng);
+        const chosenTarget = pickWeightedTarget(state, factionId, enemyTargets, rng, attention);
         commands.push(
           solveAimCommand(
             factionId,
@@ -259,7 +267,7 @@ export function chooseBotLobs(
       break;
     }
 
-    const chosenTarget = pickWeightedTarget(state, factionId, enemyTargets, rng);
+    const chosenTarget = pickWeightedTarget(state, factionId, enemyTargets, rng, attention);
     const windSkill =
       factionId === "faction_06" && f.rivalFactionId === chosenTarget.ownerId
         ? 0.98 // Dorm Grudge wind-compensated arc!
@@ -282,45 +290,63 @@ export function chooseBotLobs(
   return commands;
 }
 
+type BotTarget = MatchState["targets"][number];
+
 function pickWeightedTarget(
   state: MatchState,
   shooterId: FactionId,
-  candidates: readonly (typeof state.targets)[number][],
+  candidates: readonly BotTarget[],
   rng: () => number,
-) {
+  attention: BotAttention,
+): BotTarget {
+  // Nobody gets dogpiled: once a faction has enough incoming, look elsewhere.
+  const maxIncoming = 3 + state.round;
+  const open = candidates.filter((t) => (attention[t.ownerId] ?? 0) < maxIncoming);
+  const pool = open.length > 0 ? open : candidates;
+  const chosen = pickPreferredTarget(state, shooterId, pool, rng);
+  attention[chosen.ownerId] = (attention[chosen.ownerId] ?? 0) + 1;
+  return chosen;
+}
+
+function pickPreferredTarget(
+  state: MatchState,
+  shooterId: FactionId,
+  pool: readonly BotTarget[],
+  rng: () => number,
+): BotTarget {
   const shooter = state.factions[shooterId];
+  const anyOf = (list: readonly BotTarget[]): BotTarget =>
+    list[Math.floor(rng() * list.length)]!;
+  const ownedBy = (fid: FactionId): BotTarget[] => pool.filter((t) => t.ownerId === fid);
 
   // SOUTHAF heavily prioritizes its Dorm Grudge rival
   if (shooterId === "faction_06" && shooter.rivalFactionId) {
-    const rivalTargets = candidates.filter(
-      (t) => t.ownerId === shooter.rivalFactionId,
-    );
-    if (rivalTargets.length > 0 && rng() < 0.8) {
-      return rivalTargets[Math.floor(rng() * rivalTargets.length)]!;
-    }
+    const rivals = ownedBy(shooter.rivalFactionId);
+    if (rivals.length > 0 && rng() < 0.8) return anyOf(rivals);
   }
 
   // Superpowers prioritize each other
   if (shooterId === "faction_01" || shooterId === "faction_02") {
-    const archRival: FactionId =
-      shooterId === "faction_01" ? "faction_02" : "faction_01";
-    const rivalTargets = candidates.filter((t) => t.ownerId === archRival);
-    if (rivalTargets.length > 0 && rng() < 0.7) {
-      return rivalTargets[Math.floor(rng() * rivalTargets.length)]!;
-    }
+    const rivals = ownedBy(shooterId === "faction_01" ? "faction_02" : "faction_01");
+    if (rivals.length > 0 && rng() < 0.55) return anyOf(rivals);
   }
 
-  // REDCHI opportunistically targets factions currently arguing in disputes
+  // REDCHI opportunistically targets factions that were just arguing
   if (shooterId === "faction_03") {
-    const arguing = candidates.filter(
-      (t) => state.factions[t.ownerId].inActiveDispute,
-    );
-    if (arguing.length > 0) {
-      return arguing[Math.floor(rng() * arguing.length)]!;
-    }
+    const arguing = pool.filter((t) => state.factions[t.ownerId].inActiveDispute);
+    if (arguing.length > 0 && rng() < 0.6) return anyOf(arguing);
   }
 
-  return candidates[Math.floor(rng() * candidates.length)]!;
+  // From mid-match on, everyone starts eyeing whoever is winning
+  if (state.round >= 4 && rng() < 0.4) {
+    const leader = [...FACTION_IDS]
+      .filter((fid) => fid !== shooterId)
+      .sort((a, b) => state.factions[b].strategicScore - state.factions[a].strategicScore)[0]!;
+    const leaderTargets = ownedBy(leader);
+    if (leaderTargets.length > 0) return anyOf(leaderTargets);
+  }
+
+  return anyOf(pool);
 }
 
 export function chooseBotDisputeVote(
@@ -335,6 +361,14 @@ export function chooseBotDisputeVote(
   // SOUTHAF Bunker Mentality always votes chaos
   if (factionId === "faction_06" && f.bunkerMentalityActive) {
     return spec.chaosRuling;
+  }
+
+  // Self-interest first, then favors owed, then temperament
+  const own = getInterestedRuling(state, dispute, factionId);
+  if (own) return own;
+  if (f.owesFavorTo) {
+    const owed = getInterestedRuling(state, dispute, f.owesFavorTo);
+    if (owed) return owed;
   }
 
   const bias = BOT_PERSONALITIES[factionId].chaosBias;
@@ -358,24 +392,55 @@ export function computeBotMeltdownInput(
     return { moveX: dx * 0.9, moveZ: dz * 0.9 };
   }
 
-  // Faction bots chase nearest active opponent & throw dodgeballs
-  const rivals = (Object.keys(m.players) as SeatRoleId[])
-    .map((r) => m.players[r])
-    .filter((p) => p.roleId !== roleId && !p.eliminated);
+  // Dodge first: step across the path of the nearest ball about to arrive
+  const threat = m.balls.find((b) => {
+    if (b.ownerRoleId === roleId) return false;
+    const rx = me.x - b.x;
+    const rz = me.z - b.z;
+    const speed = Math.hypot(b.vx, b.vz) || 1;
+    const ahead = (rx * b.vx + rz * b.vz) / speed;
+    const lateral = Math.abs(rx * b.vz - rz * b.vx) / speed;
+    return ahead > 0 && ahead < 6 && lateral < 1.1;
+  });
+  if (threat && rng() < 0.45) {
+    const speed = Math.hypot(threat.vx, threat.vz) || 1;
+    const side =
+      (me.x - threat.x) * threat.vz - (me.z - threat.z) * threat.vx >= 0 ? 1 : -1;
+    return { moveX: (threat.vz / speed) * side, moveZ: (-threat.vx / speed) * side };
+  }
 
+  // Otherwise go for whoever is close and has been nearest
+  const rivals = FACTION_IDS.map((fid) => m.players[fid]).filter(
+    (p) => p.roleId !== roleId && !p.eliminated,
+  );
   if (rivals.length === 0) return { moveX: 0, moveZ: 0 };
-  const target = rivals[Math.floor(rng() * rivals.length)]!;
+  const byDistance = [...rivals].sort(
+    (a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z),
+  );
+  const target = (rng() < 0.7 ? byDistance[0] : byDistance[1]) ?? byDistance[0]!;
   const dx = target.x - me.x;
   const dz = target.z - me.z;
   const dist = Math.hypot(dx, dz) || 1;
 
-  // Strafe slightly while advancing
-  const moveX = (dx / dist) * 0.7 + (rng() - 0.5) * 0.6;
-  const moveZ = (dz / dist) * 0.7 + (rng() - 0.5) * 0.6;
+  // Close to throwing range, then circle
+  const approach = dist > 9 ? 0.8 : dist < 4.5 ? -0.5 : 0.1;
+  const orbit = 0.7 * (roleId.charCodeAt(roleId.length - 1) % 2 === 0 ? 1 : -1);
+  const moveX = (dx / dist) * approach + (-dz / dist) * orbit + (rng() - 0.5) * 0.5;
+  const moveZ = (dz / dist) * approach + (dx / dist) * orbit + (rng() - 0.5) * 0.5;
 
+  // Throws are aimed where the target is now, plus kid-with-cold-fingers error
+  const wobble = dist * 0.09;
   return {
     moveX,
     moveZ,
-    ...(rng() < 0.35 ? { throwAt: [target.x, 1.1, target.z] as [number, number, number] } : {}),
+    ...(dist < 16 && rng() < 0.14
+      ? {
+          throwAt: [
+            target.x + (rng() - 0.5) * 2 * wobble,
+            1.1,
+            target.z + (rng() - 0.5) * 2 * wobble,
+          ] as [number, number, number],
+        }
+      : {}),
   };
 }
