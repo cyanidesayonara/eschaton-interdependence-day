@@ -10,6 +10,18 @@ permissions:
   contents: read
 
 jobs:
+  # Commits name Santtu Nykänen only (AGENTS.md), so the whole history is checked.
+  attribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # On a pull request, the branch itself and not GitHub's test merge
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - run: python3 tools/attribution.py
+
   build:
     runs-on: ubuntu-latest
     outputs:
@@ -53,7 +65,7 @@ jobs:
           fi
 
   deploy-pages:
-    needs: build
+    needs: [attribution, build]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -75,7 +87,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   deploy-itch:
-    needs: build
+    needs: [attribution, build]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.has_itch == 'true'
     runs-on: ubuntu-latest
     steps:
