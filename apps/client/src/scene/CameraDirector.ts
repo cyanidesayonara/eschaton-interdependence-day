@@ -3,6 +3,9 @@
 import type { CameraCueType } from "@shared/types/messages";
 import * as THREE from "three";
 
+/** Width of the courts in the overview shot, relative to its height. */
+const COURT_ASPECT = 1.35;
+
 /**
  * Priority-driven cinematic Camera Director using exponential damping and
  * trauma screen shake for whip-pan character close-ups, slow-mo lob tracking,
@@ -60,7 +63,13 @@ export class CameraDirector {
     const { x: top, y: right, z: bottom, w: left } = this.insets;
     const freeW = Math.max(this.width * 0.4, this.width - left - right);
     const freeH = Math.max(this.height * 0.4, this.height - top - bottom);
-    const s = Math.min(1, freeW / this.width, freeH / this.height);
+    // On an upright phone, pull back until the full width of the courts fits
+    const s = Math.min(
+      1,
+      freeW / this.width,
+      freeH / this.height,
+      freeW / (this.height * COURT_ASPECT),
+    );
     this.camera.setViewOffset(
       this.width,
       this.height,

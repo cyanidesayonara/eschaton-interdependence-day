@@ -9,7 +9,7 @@
     "build": "pnpm --filter shared build && pnpm --filter client build",
     "test": "pnpm --filter shared test",
     "typecheck": "pnpm -r typecheck",
-    "deploy:server": "pnpm --filter server deploy"
+    "deploy:server": "pnpm --filter server run deploy"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
